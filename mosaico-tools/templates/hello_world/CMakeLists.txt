@@ -15,3 +15,10 @@ list(APPEND EXTRA_COMPONENT_DIRS
 include("${MOSAICO_UTILS_ROOT}/mosaico-tools/cmake/mosaico_idf_project.cmake")
 project(hello_world VERSION 1.0.0)
 include("${MOSAICO_UTILS_ROOT}/mosaico-tools/cmake/system_update.cmake")
+
+# Applications update only through retained Vibe Mode, which keeps the device's
+# immutable base bootloader. Keep it out of the default build (as product games
+# do); explicit bootloader/flash targets retain IDF's dependency and size checks.
+if(TARGET bootloader)
+    set_property(TARGET bootloader PROPERTY EXCLUDE_FROM_ALL TRUE)
+endif()
