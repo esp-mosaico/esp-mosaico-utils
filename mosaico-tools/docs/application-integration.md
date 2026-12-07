@@ -97,6 +97,9 @@ Include `cmake/system_update.cmake` after project() to declare System Update
 artifacts. Other resources
 use MOSAICO_SYSTEM_UPDATE_DATA_LABELS and per-label IMAGE/TARGET global properties.
 No normal application bundle replaces the retained bootloader.
+The Hello World template therefore excludes the `bootloader` target from the
+default build, as product game builds do; explicit bootloader/flash targets keep
+IDF's normal dependency and size checks.
 
 With a matching 0.2 base installation, stock `idf.py flash monitor` writes the
 normal image to `main_app` (`app/ota_0`, `0x210000`). The generated native flash
