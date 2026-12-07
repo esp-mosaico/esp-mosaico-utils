@@ -7,7 +7,6 @@ import json
 import os
 import platform
 import re
-import shutil
 import sys
 import tarfile
 import tempfile
@@ -104,7 +103,7 @@ def download(url: str, destination: Path) -> None:
 
 def extract_binary(archive: Path, binary: str, destination: Path) -> None:
     destination.parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory(prefix=f"{binary}-extract-") as directory:
+    with tempfile.TemporaryDirectory(prefix=f".{binary}-extract-", dir=destination.parent) as directory:
         staging = Path(directory)
         if archive.suffix == ".zip":
             with zipfile.ZipFile(archive) as bundle:
@@ -115,9 +114,12 @@ def extract_binary(archive: Path, binary: str, destination: Path) -> None:
         matches = [path for path in staging.rglob(binary) if path.is_file()]
         if not matches:
             raise RuntimeError(f"{binary} missing from {archive.name}")
-        shutil.copy2(matches[0], destination)
-    if os.name != "nt":
-        destination.chmod(0o755)
+        executable = matches[0]
+        if not executable.stat().st_size:
+            raise RuntimeError(f"{binary} is empty in {archive.name}")
+        if os.name != "nt":
+            executable.chmod(0o755)
+        os.replace(executable, destination)
 
 
 def resolve_release(
@@ -128,7 +130,7 @@ def resolve_release(
     cache_dir: Path | None = None,
 ) -> Path:
     """Return a cached tool path for an explicit release; may block on downloads.
-    Callers serialize cache writes; invalid input and acquisition errors propagate.
+    Archives and executables are published after they are written completely.
     """
     if product not in {"gspc", "sim"} or not re.fullmatch(r"[0-9][0-9A-Za-z.+-]*", version):
         raise ValueError("Expected gspc/sim and a valid release version")
@@ -145,7 +147,7 @@ def resolve_release(
     os_name, _ = host_os_arch()
     binary_name = product + (".exe" if os_name == "windows" else "")
     binary = cache / binary_name
-    if binary.is_file():
+    if binary.is_file() and binary.stat().st_size:
         return binary
     name = archive_name(product, version)
     base = f"https://dl.espressif.com/AE/gsp/{product}/v{version}/"
