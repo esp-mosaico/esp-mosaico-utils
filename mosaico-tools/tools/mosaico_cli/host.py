@@ -251,6 +251,69 @@ def _parse_idf_exports(output: str, base: Mapping[str, str]) -> dict[str, str]:
     return exports
 
 
+def idf_locale_environment(python: Path, environment: Mapping[str, str]) -> dict[str, str]:
+    """Avoid IDF's locale re-exec, which drops inherited USB lock descriptors."""
+    values = dict(environment)
+    if host_platform() == "windows":
+        return values
+    # Probe in the selected interpreter: setlocale in the host is process-global
+    # and may disagree with the interpreter that will actually run idf.py.
+    probe = """
+import codecs
+import json
+import locale
+import subprocess
+
+def valid():
+    try:
+        language, encoding = locale.getlocale(locale.LC_CTYPE)
+        return (language is not None and encoding is not None
+                and not language.lower().startswith(('tr', 'az', 'lt', 'kk'))
+                and codecs.lookup(encoding).name.startswith('utf'))
+    except (ValueError, LookupError):
+        return False
+
+if valid():
+    print(json.dumps(None))
+else:
+    candidates = ['C.UTF-8', 'en_US.UTF-8', 'UTF-8']
+    try:
+        candidates += subprocess.check_output(
+            ['locale', '-a'], text=True, stderr=subprocess.DEVNULL, timeout=5).splitlines()
+    except (OSError, subprocess.SubprocessError):
+        pass
+    for candidate in dict.fromkeys(candidates):
+        try:
+            locale.setlocale(locale.LC_CTYPE, candidate)
+            if valid():
+                print(json.dumps(candidate))
+                break
+        except (locale.Error, ValueError, LookupError):
+            continue
+    else:
+        raise SystemExit('No ESP-IDF-compatible Unicode locale is available')
+"""
+    try:
+        result = subprocess.run(
+            [str(python), "-c", probe], env=values, text=True, encoding="utf-8",
+            errors="replace", capture_output=True,
+            timeout=10, check=False,
+        )
+        if result.returncode:
+            raise ValueError("locale probe failed")
+        selected = json.loads(result.stdout)
+        if selected is not None and (not isinstance(selected, str) or not selected):
+            raise ValueError("invalid locale probe result")
+    except (OSError, subprocess.TimeoutExpired, ValueError) as error:
+        raise HostEnvironmentError(
+            f"Could not prepare a Unicode locale for ESP-IDF Python {python}. "
+            "Enable an installed UTF-8 locale and retry."
+        ) from error
+    if selected is not None:
+        values["LC_ALL"] = selected
+    return values
+
+
 def prepare_idf_environment(
     idf_path: Path,
     *,
@@ -317,4 +380,5 @@ def prepare_idf_environment(
             "mosaico.py supports Python 3.8 or newer, but the selected ESP-IDF "
             f"environment requires Python 3.10 or newer: {idf_python}"
         )
+    values = idf_locale_environment(idf_python, values)
     return IdfEnvironment(root, idf_python, root / "tools" / "idf.py", values)

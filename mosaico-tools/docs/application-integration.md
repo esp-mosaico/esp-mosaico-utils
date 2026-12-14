@@ -78,19 +78,29 @@ in the effective configuration; do not override the generated flashing arguments
 Optional GSP components are `mosaico-tools/components/esp_mosaico_gsp_bundle`
 (ui_bundle_open) and `esp_mosaico_gsp_iris` (iris_screen_mirror_init/attach).
 The latter owns the display-presenter link wrapper. Application display and touch
-policy stays in the template's `app_display` component. Both components retain ESP-GSP
-1.5.1 and the MOSGSP resource format.
+policy stays in the template's `app_display` component. Both components use ESP-GSP
+and the MOSGSP resource format.
 
 Use `cmake/gsp_compiler.cmake` before IDF to resolve the pinned GSPC. Include
 `cmake/gsp_bundle.cmake` in the application component, then call
 `mosaico_gsp_add_ui_bundle(${COMPONENT_LIB} "ui/main.json")`. Keep authored scenes
 and fonts under the owning component's `ui/` directory; generated bindings and
 bundles remain build outputs.
-Applications use GSPC 0.6.1 with ESP-GSP 1.5.1. Vibe Mode uses its own
-lightweight UI and does not require GSP/GSPC. Explicit `GSPC_EXECUTABLE`
-overrides must match the application's component version.
-Acquisition lives in `shared/gsp`; tools select application versions through
-`gsp-toolchain.json` and delegate to `shared/gsp/compiler.cmake`.
+Vibe Mode uses its own lightweight UI and does not require GSP/GSPC.
+
+When upgrading an existing application, update Tools and the application's
+ESP-GSP dependency together. CMake selects GSPC from the project's
+`.gspc_version`, then a matching installed component, then
+[the Tools default](../.gspc_version). The [simulator pin](../gsp-toolchain.json)
+identifies the expected component release during configuration.
+
+Reconfigure and rebuild the firmware and MOSGSP resources. CMake refreshes
+recognized compiler caches automatically. An older custom compiler can cause
+a configuration ABI mismatch on the first reconfigure. If that happens, check
+the project marker and the `GSPC_EXECUTABLE` environment variable, then remove
+any stale `GSPC_EXECUTABLE` entry from the CMake cache and reconfigure.
+Use a system update when the resource image changes.
+
 Raylib integration defaults live in `cmake/defaults/raylib_lite_iris.defaults`;
 that profile is not a separate project template.
 Include `cmake/system_update.cmake` after project() to declare System Update

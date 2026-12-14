@@ -2,9 +2,6 @@
 
 | Item | Description |
 | --- | --- |
-| Revision | Edition 2: 0.2 implementation and validation status |
-| Revised | 2026-10-09 |
-| Status | 0.2 implemented; validation scope in section 11 |
 | Product role | ESP-Mosaico project, build, device-operation and delivery tools |
 | Target version | mosaico-tools 0.2.0 with ESP-Iris 0.2 devices and host |
 | Compatibility boundary | No 0.1 interoperability; documented migration only, no runtime compatibility layer |
@@ -97,8 +94,6 @@ Original monitor and Web/AI device operations need not run simultaneously. Exiti
 | TOOL-LOG-05 | Provide normal reset, ROM download entry and attach-without-reset through Gateway target policies: DTR/RTS for UART and appropriate USB Serial/JTAG timing. |
 | TOOL-LOG-06 | Hardware reset must not depend on Iris RPC. Report unavailable capabilities, busy ports and write conflicts. Ordinary reconnect/debug pause must not reset automatically. |
 
-These are required 0.2 API/CLI capabilities. Detailed design determines new command names/arguments; illustrative names are not current executable commands.
-
 ### 5.2 On-demand screenshots and diagnostics
 
 `screenshot` prefers the data link. With control only, read bounded chunks of a consistent snapshot, verify device/boot identity, offsets, lengths and integrity, then save image and metadata. Timeouts reflect object size, actual rate and progress. Support cancellation, release and explicit failure for incomplete artifacts.
@@ -182,27 +177,13 @@ Returning to Mosaico requires recover followed by the target application, withou
 
 Upload services, simulation engines and resource formats have independent versions. Do not rewrite them merely because Iris moves to 0.2; identify changed public contracts in the release matrix.
 
-## 9. 0.2 boundaries and documented migration
-
-### 9.1 Non-interoperability rules
+## 9. 0.2 boundaries and migration
 
 mosaico-tools 0.2 uses only matching Iris 0.2 Gateway/device APIs and new product contracts. It does not adapt old services, Gateways, bundles or configuration automatically. Protocol-independent logs and ROM paths may handle devices without calling old Iris APIs.
 
-No legacy parsers, dual-protocol detection, automatic downgrade, old-command aliases, module forwarding, database upgrades or runtime configuration/layout conversion. Unchanged public command names may remain, without retaining old arguments or semantics.
+No legacy parsers, dual-protocol detection, automatic downgrade, old-command aliases, module forwarding, database upgrades or runtime configuration/layout conversion are supported. State, configuration, databases, tokens and pairing records are isolated from 0.1 under `esp-mosaico/0.2`.
 
-Isolate 0.2 configuration, databases, tokens, pairing state and runtime directories from 0.1; do not read/rewrite old databases. Retain old logs/artifacts in original directories or archives; export through isolated old tools, never by bundling legacy export parsers in 0.2.
-
-### 9.2 User migration guide
-
-1. Record the old workspace/utils revision, hardware identity, firmware and layout. Export needed configuration, logs, Core Dumps, artifacts and application data using old tools, then stop the old Gateway and release ports.
-2. Archive the old environment, install matching 0.2 tools/Iris and create separate configuration/state. Manually recreate `.mosaico.json` and connection settings under the new schema, without automatic database import.
-3. Update old projects' public integration, partitions and ABI declarations according to new templates and the Vibe Mode specification; rebuild applications/resources. Replace removed script entry points without local compatibility forwarding.
-4. Prepare a complete 0.2 base bundle and explicit retained/reconstructed data lists, then install through recover's ROM path. The new Gateway need not connect to old Iris first.
-5. Verify the same hardware, new Vibe Mode boot and target product contract; pair again and recreate tokens/permissions under new rules before installing the ordinary application.
-6. Verify the default update cycle, control screenshots, automatic data binding, boot logs/reset and native monitor without Gateway. Validate native flash/JTAG through product workflows.
-7. Update automation for 0.2 CLI JSON, HTTP API, Operation and Artifact contracts. Retain old history as offline reference, separate from new runtime state.
-
-Third-party projects continue using native IDF without application-integration migration; base recovery is needed only when returning to Mosaico. Published migration guides must include final paths, sample configuration, replacement entry points and actual commands. This specification invents neither unimplemented arguments nor automatic converters.
+See the [0.2 migration guide](migration-0.2.md) for concrete command replacements, state isolation and step-by-step upgrade instructions.
 
 ## 10. Acceptance and release conditions
 
@@ -221,19 +202,12 @@ Third-party projects continue using native IDF without application-integration m
 | TOOL-AC-11 | Tool regressions | Templates, builds, simulation, artifacts, file/media entry points, diagnostics and draft uploads retained |
 | TOOL-AC-12 | Clean version boundary | No 0.1 compatibility/forwarding in source, dependencies or packages; release docs/examples use 0.2 contracts |
 
-Record exact SDK/utils revisions, dirty state, environment, configuration, image/layout hashes, hardware identity, Boot ID, logs and results. Report project, host, Recovery, frontend and hardware separately; historical results in the three specification matrices are not 0.2 acceptance.
+Record exact SDK/utils revisions, dirty state, environment, configuration, image/layout hashes, hardware identity, Boot ID, logs and results when capturing release evidence.
 
-## 11. Implementation, validation scope and references
-
-Old path-forwarding and identity-migration layers are removed. State directories use 0.2, project schema is 2,
-and Gateway API is 2. Native flash-list checks replace blanket prohibition. Boot contracts for ordinary applications and the test
-maintenance partition, schema 3 base bundles and default Mosaico updates have been validated.
-
-Old three-board and nine-device acceptance records are absent from the checkout; consult Git history as needed.
-JTAG was skipped as requested; external Bridge 0.2 services and other untested scenarios are marked separately. Standard monitor
-requires no Iris extension. Document measured first-enumeration timing limitations after S31 High-Speed USB flashing.
+## 11. References
 
 - [Current tools guide](../README.md)
-- [Current application integration](application-integration.md)
-- [Current System Update build integration](../cmake/system_update.cmake)
-- [Product contract](../../mosaico-tools/product_contract.json)
+- [Application integration](application-integration.md)
+- [0.2 migration guide](migration-0.2.md)
+- [System Update build integration](../cmake/system_update.cmake)
+- [Product contract](../product_contract.json)

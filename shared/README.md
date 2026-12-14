@@ -28,4 +28,4 @@ python -m pytest -q shared
 ```
 
 Consumer integration tests remain in their respective suites. CI runs the shared
-suite on Linux, macOS and Windows with Python 3.8 and 3.12.
+suite on Linux, macOS and Windows with Python 3.10 and 3.12.

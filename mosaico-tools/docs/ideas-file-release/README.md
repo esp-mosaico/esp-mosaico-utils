@@ -6,7 +6,7 @@ Upload **one ZIP** containing a complete immutable file collection described by 
 
 **This draft records agreed initial rules; CLI, device implementation and a local test server are available.** File validation, capacities/fields, compatible-release selection, APIs, author inputs and language behavior define implementation/acceptance. Timeouts use configurable defaults below. Production integration, capacity extremes and hardware endurance require separate acceptance; the test server is not evidence of production deployment.
 
-See [test server and acceptance](testing.md) for runnable steps and [hardware records](acceptance.md) for completed end-to-end results.
+See [local integration testing](testing.md) for runnable end-to-end steps.
 
 ## Agreed scope and implementation boundaries
 
@@ -553,7 +553,6 @@ Schemas validate structure, enums and some lengths, not ZIP parsing, UTF-8 bytes
 
 - [ZIP upload schema](upload-manifest.schema.json), [upload example](upload-manifest.example.json).
 - [Direct outer manifest schema](download-manifest.schema.json), [device root example](download-descriptor.example.json), [matching firmware manifest](firmware-manifest.example.json).
-- [Current download/1 example](download-descriptor.current.example.json): comparison with flat implementation only, not supported new input.
 - [Upload tools](../../tools/mosaico_cli/platform_upload.py), [author configuration/packager](../../tools/mosaico_cli/ideas_archive.py).
 - [Product layout contract](../../../mosaico-tools/product_contract.json).
 - [Iris installation schema](../../../ESP-Iris/components/esp_iris/protocol/system_update_manifest.schema.json), [host firmware validator](../../../ESP-Iris/components/esp_iris/tools/iris_gateway/system_update.py).

@@ -433,7 +433,8 @@ def test_host_worker_uses_reenumerated_device_path(tmp_path, monkeypatch):
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="POSIX lock descriptor inheritance")
-def test_native_flash_borrows_worker_lock_without_releasing_it(tmp_path, monkeypatch):
+@pytest.mark.parametrize("intermediate", [False, True])
+def test_native_flash_borrows_worker_lock_without_releasing_it(tmp_path, monkeypatch, intermediate):
     from iris_gateway import host_worker
 
     operation_id = str(uuid.uuid4())
@@ -460,12 +461,87 @@ with usb.claim_device(origin):
 protected()
 print("protected")
 '''
-    result = host_worker.run({
+    argv = [sys.executable, "-c", child]
+    if intermediate:
+        argv = [sys.executable, "-c",
+                "import subprocess,sys; sys.exit(subprocess.run(sys.argv[1:]).returncode)", *argv]
+    spec = {
         "operation_id": operation_id, "resources": [endpoint], "endpoints": [],
         "locks": [endpoint], "write_endpoint": endpoint, "log_path": str(tmp_path / "native.log"),
+        "commands": [{"argv": argv}],
+    }
+    if intermediate:
+        with pytest.raises(subprocess.CalledProcessError) as failure:
+            host_worker.run(spec)
+        assert "USB lock inheritance failed" in failure.value.output
+        assert "The board is in use" not in failure.value.output
+    else:
+        result = host_worker.run(spec)
+        assert result["stdout"].strip() == "protected"
+    lock = EndpointLock(endpoint)
+    try:
+        lock.acquire()
+    finally:
+        lock.close()
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX lock descriptor inheritance")
+@pytest.mark.parametrize("native_failure", [False, True])
+def test_worker_flash_callback_keeps_lock_across_build_children(tmp_path, monkeypatch, native_failure):
+    from iris_gateway import host_worker
+
+    location = str(uuid.uuid4())
+    endpoint = "usb:location=" + location
+    monkeypatch.setattr(host_worker, "resolve_usb_port", lambda _: {
+        "device_path": "fake", "location": location})
+    child = f'''
+import subprocess
+import sys
+from types import SimpleNamespace
+import iris_usb_flash as integration
+from iris_usb_flash import ports as usb
+from iris_gateway.link import EndpointLock
+origin = usb.Port("fake", 0x303A, 0x4002, "30eda0f40c10", {location!r}, "ESP-Iris 0.2 console")
+usb.ports = lambda: [origin]
+integration.usb_config = lambda _: {{"ESP_IRIS_USB_VID": 0x303A, "ESP_IRIS_USB_PID": 0x4002}}
+integration.prepare_rom = lambda *args: (origin, origin.serial)
+sys.modules["idf_py_actions.errors"] = SimpleNamespace(FatalError=RuntimeError)
+sys.modules["idf_py_actions.tools"] = SimpleNamespace(
+    ensure_build_directory=lambda *args: None,
+    run_target=lambda *args: subprocess.run([sys.executable, "-c", "pass"], check=True))
+def protected():
+    other = EndpointLock({endpoint!r})
+    try:
+        try:
+            other.acquire()
+        except RuntimeError:
+            return
+        raise AssertionError("worker lock was released")
+    finally:
+        other.close()
+def native(*args, **kwargs):
+    protected()
+    if {native_failure!r}:
+        raise OSError("native flash failed")
+base = {{"actions": {{"flash": {{"callback": native}}}}}}
+integration.action_extensions(base, ".")
+try:
+    base["actions"]["flash"]["callback"](
+        "flash", SimpleNamespace(info_name="idf.py"),
+        SimpleNamespace(build_dir="build", port="fake"), reconnect_after_flash=False)
+except RuntimeError as error:
+    assert {native_failure!r} and "native flash failed" in str(error)
+else:
+    assert not {native_failure!r}
+protected()
+print("protected")
+'''
+    result = host_worker.run({
+        "operation_id": str(uuid.uuid4()), "resources": [endpoint], "endpoints": [],
+        "locks": [endpoint], "write_endpoint": endpoint, "log_path": str(tmp_path / "callback.log"),
         "commands": [{"argv": [sys.executable, "-c", child]}],
     })
-    assert result["stdout"].strip() == "protected"
+    assert result["stdout"].strip().endswith("protected")
     lock = EndpointLock(endpoint)
     try:
         lock.acquire()

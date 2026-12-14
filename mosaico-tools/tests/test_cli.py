@@ -1442,11 +1442,12 @@ class HostCompatibilityTests(unittest.TestCase):
             idf_python_probe = subprocess.CompletedProcess(
                 [], 0, json.dumps([str(python), 3, 12]) + "\n", ""
             )
+            locale_probe = subprocess.CompletedProcess([], 0, "null\n", "")
             with ExitStack() as _contexts:
                 run = _contexts.enter_context(
                     mock.patch(
                         "mosaico_cli.host.subprocess.run",
-                        side_effect=[probe, completed, idf_python_probe],
+                        side_effect=[probe, completed, idf_python_probe, locale_probe],
                     )
                 )
                 prepared = prepare_idf_environment(
@@ -2134,6 +2135,28 @@ class RecoveryCommandTests(unittest.TestCase):
             )
             self.assertEqual(_registered_recovery_ports(select_model(WORKSPACE, None)), [])
 
+    def test_missing_pyserial_reports_environment_before_device_detection(self) -> None:
+        context = mock.Mock(workspace=WORKSPACE)
+        with mock.patch.dict(sys.modules, {"serial.tools": None}), \
+             mock.patch("mosaico_cli.recovery.locate_iris_tools") as locate, \
+             self.assertRaises(EnvironmentError) as failure:
+            provisioning_candidate(context, select_model(WORKSPACE, None))
+        self.assertIn("pyserial", str(failure.exception))
+        self.assertEqual(failure.exception.category, "environment_error")
+        self.assertEqual(failure.exception.details["python"], sys.executable)
+        context.run.assert_not_called()
+        locate.assert_not_called()
+
+    def test_no_recovery_port_keeps_rom_entry_guidance(self) -> None:
+        context = mock.Mock(workspace=WORKSPACE)
+        context.run.return_value = SimpleNamespace(returncode=0, stdout='{"devices": []}')
+        with mock.patch("serial.tools.list_ports.comports", return_value=[]), \
+             mock.patch("mosaico_cli.recovery.locate_iris_tools", return_value=("python", "iris.py")), \
+             self.assertRaises(DeviceError) as failure:
+            provisioning_candidate(context, select_model(WORKSPACE, None))
+        self.assertIn("Boot", str(failure.exception))
+        self.assertEqual(failure.exception.category, "device_unavailable")
+
     def test_registered_recovery_is_preferred_over_debug_serial(self) -> None:
         context = mock.Mock(workspace=WORKSPACE, repository=REPOSITORY)
         context.run.return_value = SimpleNamespace(
@@ -2172,10 +2195,10 @@ class RecoveryCommandTests(unittest.TestCase):
         reader = mock.Mock(return_value="60:55:f9:f7:2e:60")
         with mock.patch("mosaico_cli.recovery.locate_iris_tools",
                         return_value=(Path("python"), Path("esp_iris.py"))), \
-             mock.patch("mosaico_cli.recovery._registered_recovery_ports", return_value=[]):
-            with self.assertRaisesRegex(SelectionError, "hardware MAC"):
-                provisioning_candidate(context, select_model(WORKSPACE, None),
-                    hardware_mac="30:ed:a0:f4:51:8e", idf_path=Path("/idf"), mac_reader=reader)
+             mock.patch("mosaico_cli.recovery._registered_recovery_ports", return_value=[]), \
+             self.assertRaisesRegex(SelectionError, "hardware MAC"):
+            provisioning_candidate(context, select_model(WORKSPACE, None),
+                hardware_mac="30:ed:a0:f4:51:8e", idf_path=Path("/idf"), mac_reader=reader)
         reader.assert_called_once_with("/dev/unrelated-h2")
 
     def test_multiple_rom_devices_can_be_selected_by_hardware_mac(self) -> None:

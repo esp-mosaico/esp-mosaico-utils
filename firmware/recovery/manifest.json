@@ -11,8 +11,8 @@
     "bootloader": {
       "file": "bootloader.bin",
       "offset": "0x2000",
-      "sha256": "f93a6fcce23e9c1bd308b3d20db13f8783f13ef8158042c99a0f26bcd03be213",
-      "size": 23600
+      "sha256": "b16a707d8e85693537e81524fb0051c1154c16e871024762dde5541565044f8a",
+      "size": 23120
     },
     "ota_data": {
       "file": "ota_data_initial.bin",
@@ -29,8 +29,8 @@
     "recovery": {
       "file": "vibe-mode.bin",
       "offset": "0x20000",
-      "sha256": "cae792e4a05d031487f8910abc281df0a995ef8754d44942ed85b14849ea43ed",
-      "size": 1751792
+      "sha256": "f6a16f6c6e3daa6faab7d3000115c9ff2978c16cb832166992e50be8fecc676a",
+      "size": 1741792
     }
   },
   "initial_boot": {
@@ -59,9 +59,9 @@
     "secure_boot": false
   },
   "source": {
-    "commit": "57ddc6c415ebe46b72e55c56f61aecc009e9c7c0",
+    "commit": "c3d681e63fd1aa195cb26a50c8a91b126a7b2df0",
     "dirty": false
   },
   "target": "esp32s31",
-  "version": "0.4.1"
+  "version": "0.5.0"
 }

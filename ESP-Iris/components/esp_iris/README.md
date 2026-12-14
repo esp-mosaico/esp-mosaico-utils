@@ -142,7 +142,7 @@ operations, storage, and troubleshooting.
 - Console integration: [esp_iris_console.h](include/esp_iris_console.h)
 - Wire security and service contracts: [protocol specification](protocol/spec.md)
 - TCP discovery example: [tcp_wifi](examples/tcp_wifi/README.md)
-- File-volume example: [file_service](examples/file_service/README.md)
+- File-volume example: [file_transfer](examples/file_transfer/README.md)
 - Host ownership and security: [Gateway guide](tools/README.md#access-and-authentication)
 
 ## Documentation

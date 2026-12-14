@@ -28,15 +28,3 @@ manifest. Before a full flash, verify the physical Flash capacity and
 `build/flasher_args.json`. The expected writes are bootloader `0x2000`,
 partition table `0x8000`, otadata `0xf000` and factory `0x20000`; NVS is not
 part of the write list.
-
-## Board validation
-
-On 2026-08-23 an ESP32-S31 with physically detected 16 MB Flash booted this
-layout and reported `ota_0=0x120000/6M`, `ota_1=0x720000/6M` and
-`coredump=0xd20000/832K`. Each OTA slot accepted a 5.5 MiB BEGIN followed by
-CANCEL, proving the old 1 MiB size boundary was removed. Normal images then
-completed factory-to-ota_0 and ota_0-to-ota_1 upgrades; both pending boots
-were marked healthy. A further planned restart remained on
-`ota_1@0x720000`, with `last_good=0x720000`, `target=0` and zero invalid
-protocol frames. The layout migration retained the device identity and
-pairing token while correcting the old last-good offset.

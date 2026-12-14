@@ -16,6 +16,10 @@
     "iris_component": {
       "base": "esp_iris",
       "path": "components/esp_iris"
+    },
+    "iris_root": {
+      "base": "esp_iris",
+      "path": "."
     }
   },
   "files": [
@@ -44,6 +48,10 @@
         {
           "pattern": "^set\\(MOSAICO_BSP_ROOT .*\\)$",
           "replacement": "set(MOSAICO_BSP_ROOT \"${CMAKE_CURRENT_LIST_DIR}/{{bsp_root|cmake}}\")"
+        },
+        {
+          "pattern": "^set\\(MOSAICO_ESP_IRIS_ROOT .*\\)$",
+          "replacement": "set(MOSAICO_ESP_IRIS_ROOT \"${CMAKE_CURRENT_LIST_DIR}/{{iris_root|cmake}}\")"
         },
         {
           "pattern": "^project\\(hello_world(?=[\\s)])",

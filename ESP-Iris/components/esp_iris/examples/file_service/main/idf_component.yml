@@ -1,5 +1,0 @@
-dependencies:
-  idf: ">=5.5"
-  espressif/esp_iris:
-    version: "*"
-    override_path: ../../..
