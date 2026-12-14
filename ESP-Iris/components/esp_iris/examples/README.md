@@ -17,7 +17,6 @@ during source development.
 | [`media_streams`](media_streams/README.md) | USB CDC0 + CDC1 | RGB565/RGB888/JPEG/PNG image profiles and PCM S16LE audio | Separate programming interface |
 | [`file_transfer`](file_transfer/README.md) | USB CDC0 + CDC1 | Streamed files, directories, rename, and safe deletion on FATFS | Separate programming interface and 2 MB partition layout |
 | [`ota`](ota/README.md) | USB CDC0 + CDC1 | Recovery-first/direct OTA, A/B slots, acceptance, and rollback | 16 MB flash layout and separate programming interface |
-| [`file_service`](file_service/README.md) | USB CDC0 + CDC1 | Bounded FATFS file browsing, streaming transfer, and mutations | 2 MB flash layout and separate programming interface |
 | [`crash_recovery`](crash_recovery/README.md) | USB CDC0 + CDC1 | Retained Core Dump and crash-threshold factory recovery | 16 MB flash layout and separate programming interface |
 | [`lifecycle`](lifecycle/README.md) | USB CDC0 + CDC1 | Stop, unregister, re-register, restart, and reconnect | Separate programming interface |
 

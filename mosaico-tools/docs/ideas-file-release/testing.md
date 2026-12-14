@@ -3,8 +3,6 @@
 The runnable protocol test server supports synchronous single-ZIP Agent upload, complete validation, draft replacement,
 published-version deduplication, explicit publishing, capability-based selection, immutable manifests and content-addressed files.
 It has one test account, without production accounts, review, revocation administration or deployment proxies.
-For the actual ZIP → upload → publish → download → offline bilingual → install → boot results, see
-[hardware acceptance records](acceptance.md).
 
 ## Host and server
 

@@ -16,14 +16,5 @@ intentionally does not advertise `ATOMIC_REPLACE`; create-only uploads are
 still fully supported. Restore the minimal/product application and its
 partition table after the service test.
 
-With a source Gateway connected to the fixture, run the reusable hardware
-matrix with:
-
-```bash
-python hardware_file_e2e.py --gateway http://127.0.0.1:8879
-```
-
-The matrix transfers a deterministic 13,337-byte file, verifies its SHA-256
-and an unaligned HTTP Range read, then covers mkdir, rename, non-empty directory
-protection, unsupported atomic-overwrite reporting, path traversal rejection,
-operation audit records and cleanup.
+Hardware file-service end-to-end checks run through the Gateway v2 E2E suite in
+[the E2E tests](../../tools/tests/e2e/README.md) (`test_30_services.py`).

@@ -12,7 +12,12 @@ test("desktop workbench keeps the device workflow focused", async ({ page }) => 
   });
   const errors: string[] = [];
   let systemUpdateUploaded = false;
-  page.on("console", (message) => { if (message.type() === "error") errors.push(message.text()); });
+  page.on("console", (message) => {
+    if (message.type() === "error") errors.push(`${message.text()} (${message.location().url})`);
+  });
+  page.on("response", (response) => {
+    if (response.status() === 404) console.error(`HTTP 404: ${response.request().method()} ${response.url()}`);
+  });
   await page.route("**/v2/health", async (route) => {
     const response = await route.fetch();
     const body = await response.json();

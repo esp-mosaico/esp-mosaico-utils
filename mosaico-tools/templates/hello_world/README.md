@@ -1,7 +1,7 @@
 # ESP-Mosaico Hello World
 
 Created with `python mosaico.py project init my_app`.
-The same GSP 1.5.1 scene and portable C UI run on PC and ESP-Mosaico.
+The same GSP scene and portable C UI run on PC and ESP-Mosaico.
 
 From the workspace root:
 
@@ -75,6 +75,19 @@ Third-party dependencies retain upstream names. Pins and workspace overrides liv
 in `main/idf_component.yml` and the root CMake configuration. Apply local patches
 in a dedicated dependency checkout and select it with `override_path`; never edit
 `managed_components/` in place.
+
+Projects created with older templates may need to register their local Iris
+checkout explicitly so ESP-IDF trusts its `idf.py` extension. Before
+`include("${MOSAICO_UTILS_ROOT}/mosaico-tools/cmake/mosaico_idf_project.cmake")`, add:
+
+```cmake
+set(MOSAICO_ESP_IRIS_ROOT "${MOSAICO_UTILS_ROOT}/ESP-Iris")
+list(APPEND EXTRA_COMPONENT_DIRS "${MOSAICO_ESP_IRIS_ROOT}/components/esp_iris")
+```
+
+For a separate Iris checkout, set `MOSAICO_ESP_IRIS_ROOT` to its actual path,
+matching `main/idf_component.yml`. Then run `idf.py reconfigure` in the activated
+ESP-IDF environment and retry `mosaico.py iris system-update` from the workspace.
 
 Git, editor and hook entry files stay at the root; format rules, project policy
 and setup instructions live in `tools/quality/`. See its README to enable hooks.

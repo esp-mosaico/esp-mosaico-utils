@@ -215,6 +215,51 @@ def test_builtin_layout_and_ignored_lockfile(workspace, template):
         assert (project / "components/app_hello/host/CMakeLists.txt").is_file()
 
 
+@pytest.mark.skipif(shutil.which("cmake") is None, reason="Template discovery needs CMake")
+def test_hello_world_registers_external_iris_before_idf_and_exposes_update_target(workspace, monkeypatch):
+    selected = replace(workspace, init_template=TOOLS / "templates/hello_world/mosaico-template.json",
+                       esp_iris_path=workspace.root / "external Iris checkout")
+    component = selected.esp_iris_path / "components/esp_iris"
+    (component / "tools").mkdir(parents=True)
+    (component / "tools/esp_iris.py").touch()
+    project = Path(initialize_project(selected, "demo")["project"])
+    idf = workspace.root / "fake IDF"
+    (idf / "tools/cmake").mkdir(parents=True)
+    # Observe CMake's actual component search paths at the IDF entry point;
+    # no firmware compilation, registry downloads or consumer BSP are needed.
+    (idf / "tools/cmake/project.cmake").write_text('''
+function(idf_build_set_property)
+endfunction()
+foreach(component IN LISTS EXTRA_COMPONENT_DIRS)
+    get_filename_component(component "${component}" ABSOLUTE)
+    if(EXISTS "${component}/tools/esp_iris.py")
+        file(WRITE "${CMAKE_BINARY_DIR}/selected-iris.txt" "${component}")
+    endif()
+endforeach()
+add_custom_target(app)
+add_custom_target(partition_table_bin)
+''', encoding="utf-8")
+    monkeypatch.setenv("IDF_PATH", str(idf))
+    build = project / "build"
+    configured = subprocess.run([
+        "cmake", "-S", str(project), "-B", str(build),
+        f"-DESP_IRIS_PYTHON={sys.executable}",
+        f"-DGSPC_EXECUTABLE={sys.executable}",
+    ], capture_output=True, text=True, check=False)
+    assert configured.returncode == 0, configured.stdout + configured.stderr
+    assert Path((build / "selected-iris.txt").read_text()).resolve() == component.resolve()
+    # An absent target fails at discovery; an existing target reaches its command.
+    # Running CMake's dry-run avoids invoking any bundle writer or firmware tool.
+    if (build / "build.ninja").exists():
+        command = ["ninja", "-C", str(build), "-n", "system-update-bundle"]
+    elif (build / "Makefile").exists():
+        command = ["make", "-C", str(build), "-n", "system-update-bundle"]
+    else:
+        pytest.skip("Dry-run target discovery needs Ninja or Unix Makefiles")
+    discovered = subprocess.run(command, capture_output=True, text=True, check=False)
+    assert discovered.returncode == 0, discovered.stdout + discovered.stderr
+
+
 @pytest.mark.parametrize("ruff", [".ruff.toml", "ruff.toml", "pyproject.toml"])
 def test_existing_root_format_rules_keep_native_discovery(workspace, ruff):
     add_template_file(workspace, ruff, "# template-owned\n")

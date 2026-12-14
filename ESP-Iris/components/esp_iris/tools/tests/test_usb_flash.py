@@ -76,12 +76,13 @@ def test_rom_start_uses_hardware_identity_without_reset(monkeypatch):
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="POSIX lock descriptors")
-@pytest.mark.parametrize("value", ["not-json", "[]", '{"board": -1}', '{"board": 999999}'])
-def test_invalid_inherited_lock_does_not_replace_normal_locking(tmp_path, monkeypatch, value):
+@pytest.mark.parametrize("value", ["not-json", "[]", '{"board": -1}', '{"board": true}', '{"board": 999999}'])
+def test_invalid_declared_handoff_reports_inheritance_failure(tmp_path, monkeypatch, value):
     monkeypatch.setenv("ESP_IRIS_HOST_LOCK_FDS", value)
     path = tmp_path / "lock"
     path.touch()
-    assert usb.inherited_lock("board", path) is None
+    with pytest.raises(usb.UsbFlashError, match="lock inheritance failed"):
+        usb.inherited_lock("board", path)
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="POSIX lock descriptors")
@@ -90,7 +91,20 @@ def test_inherited_lock_must_match_the_endpoint_file(tmp_path, monkeypatch):
     path.touch()
     with (tmp_path / "unrelated").open("w+b") as other:
         monkeypatch.setenv("ESP_IRIS_HOST_LOCK_FDS", json.dumps({"board": other.fileno()}))
-        assert usb.inherited_lock("board", path) is None
+        with pytest.raises(usb.UsbFlashError, match="lock inheritance failed"):
+            usb.inherited_lock("board", path)
+
+
+def test_endpoint_without_declared_handoff_uses_normal_locking(tmp_path, monkeypatch):
+    monkeypatch.setenv("ESP_IRIS_HOST_LOCK_FDS", '{"other": 999999}')
+    assert usb.inherited_lock("board", tmp_path / "lock") is None
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX lock descriptors")
+def test_claim_preserves_inheritance_error_instead_of_reporting_busy(world, monkeypatch):
+    monkeypatch.setenv("ESP_IRIS_HOST_LOCK_FDS", "[]")
+    with pytest.raises(usb.UsbFlashError, match="lock inheritance failed"):
+        usb.claim_device(world[0])
 
 
 def test_missing_topology_does_not_reset(monkeypatch):

@@ -60,7 +60,6 @@ build_media() {
     build_iris media-jpeg examples/media_streams 'sdkconfig.defaults;sdkconfig.jpeg.defaults'
     build_iris media-png examples/media_streams 'sdkconfig.defaults;sdkconfig.png.defaults'
     build_iris file-transfer examples/file_transfer
-    build_iris file-service examples/file_service
     build_iris lifecycle examples/lifecycle
 }
 

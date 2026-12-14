@@ -15,7 +15,6 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import serial
-
 from iris_gateway.discovery import usb_endpoint
 from iris_gateway.hardware_reset import execute_reset, reset_steps
 from iris_gateway.link import EndpointLock
@@ -114,6 +113,9 @@ def claim_device(origin: Port) -> ExitStack:
                     continue
                 stack.callback(lock.close)
                 lock.acquire()
+    except UsbFlashError:
+        stack.close()
+        raise
     except RuntimeError as error:
         stack.close()
         raise UsbFlashError("The board is in use by Gateway or another flash operation. "
@@ -125,7 +127,7 @@ def claim_device(origin: Port) -> ExitStack:
 
 
 def inherited_lock(endpoint: str, path: Path) -> int | None:
-    """Borrow only a verified POSIX descriptor passed by the host worker."""
+    """Borrow a verified worker descriptor; reject a broken declared handoff."""
     if os.name == "nt":
         return None
     import fcntl
@@ -133,15 +135,23 @@ def inherited_lock(endpoint: str, path: Path) -> int | None:
 
     try:
         descriptors = json.loads(os.environ.get("ESP_IRIS_HOST_LOCK_FDS", "{}"))
+        if not isinstance(descriptors, dict):
+            raise TypeError("lock descriptor mapping must be an object")
+        if endpoint not in descriptors:
+            return None
         descriptor = descriptors.get(endpoint)
-        if not isinstance(descriptor, int) or descriptor < 3:
-            return None
+        if type(descriptor) is not int or descriptor < 3:
+            raise ValueError("invalid lock descriptor")
         if not os.path.samestat(os.fstat(descriptor), path.stat()):
-            return None
+            raise ValueError("lock descriptor does not match endpoint")
         fcntl.flock(descriptor, fcntl.LOCK_EX | fcntl.LOCK_NB)
         return os.dup(descriptor)
-    except (OSError, ValueError, AttributeError):
-        return None
+    except (OSError, ValueError, TypeError) as error:
+        raise UsbFlashError(
+            f"USB lock inheritance failed for {endpoint}. The Gateway worker's lock descriptor "
+            "was lost or is invalid; no flash performed. Run the flash command directly from "
+            "the worker and use a UTF-8 locale to avoid an idf.py interpreter restart."
+        ) from error
 
 
 def enter_download(port: Port) -> None:

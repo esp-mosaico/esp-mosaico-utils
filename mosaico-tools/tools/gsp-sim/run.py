@@ -97,7 +97,7 @@ def run_sim_bridge(pc: Path, gsp_root: Path, *, project: Path, headless: bool,
         "--component-dir",
         str(gsp_root),
         "--gspc",
-        str(resolve_gspc(gsp_root=gsp_root)),
+        str(resolve_gspc(gsp_root=gsp_root, project_dir=project)),
         "--host",
         str(resolve_sim(gsp_root=gsp_root)),
         "--build-dir",
@@ -216,7 +216,7 @@ def main() -> int:
             raise SystemExit(
                 "espressif/esp-gsp is not installed. From the application "
                 "directory run `idf.py reconfigure` to pull "
-                "espressif/esp-gsp==1.5.1 from the ESP Component Registry, "
+                "espressif/esp-gsp==1.12.1 from the ESP Component Registry, "
                 "or set ESP_GSP_COMPONENT_DIR."
             )
         if sim_bridge_script(gsp_root).is_file():
@@ -242,7 +242,7 @@ def main() -> int:
     sim_args.extend(extra)
 
     gsp_root = resolve_gsp_root(project)
-    gspc = resolve_gspc(gsp_root=gsp_root)
+    gspc = resolve_gspc(gsp_root=gsp_root, project_dir=project)
     simulator = resolve_sim(gsp_root=gsp_root)
     os.environ["GSPC_EXECUTABLE"] = str(gspc)
     os.environ["GSP_SIM_EXECUTABLE"] = str(simulator)

@@ -32,3 +32,53 @@ def test_explicit_tool_pin_overrides_application_and_managed_component():
             assert fetch.main() == 0
         assert release.call_args.kwargs['version'] == version
         assert release.call_args.kwargs['product'] == ('sim' if simulator else 'gspc')
+
+
+def test_project_gspc_marker_overrides_component(tmp_path):
+    component = tmp_path / 'managed_components' / 'espressif__esp-gsp'
+    component.mkdir(parents=True)
+    (component / '.gspc_version').write_text('0.1\n')
+    (tmp_path / '.gspc_version').write_text('0.2\n')
+    assert fetch.gspc_version(component, tmp_path) == '0.2'
+    (tmp_path / '.gspc_version').write_text('   \n')
+    assert fetch.gspc_version(component, tmp_path) == '0.1'
+    (tmp_path / '.gspc_version').unlink()
+    assert fetch.gspc_version(component, tmp_path) == '0.1'
+
+
+def test_cmake_selects_project_then_matching_component_marker(tmp_path):
+    import shutil
+    import subprocess
+    import pytest
+
+    if not shutil.which('cmake'):
+        pytest.skip('CMake unavailable')
+    component = tmp_path / 'managed_components/espressif__esp-gsp'
+    component.mkdir(parents=True)
+    (component / 'idf_component.yml').write_text(f'version: "{fetch.PINNED_GSP_VERSION}"\n')
+    (component / '.gspc_version').write_text('0.3\n')
+    module = ROOT / 'cmake/gsp_compiler.cmake'
+    (tmp_path / 'CMakeLists.txt').write_text(f'''cmake_minimum_required(VERSION 3.16)
+project(test NONE)
+set(GSPC_EXECUTABLE "{Path('/tmp/compiler').as_posix()}")
+include("{module.as_posix()}")
+file(WRITE "${{CMAKE_BINARY_DIR}}/pin" "${{MOSAICO_GSPC_VERSION}}")
+''')
+    build = tmp_path / 'build'
+    def configure(*extra):
+        result = subprocess.run(['cmake', '-S', str(tmp_path), '-B', str(build), *extra],
+                                capture_output=True, text=True)
+        assert result.returncode == 0, result.stderr
+        return (build / 'pin').read_text()
+    assert configure() == '0.3'
+    (tmp_path / '.gspc_version').write_text('0.4\n')
+    assert configure() == '0.4'
+    (tmp_path / '.gspc_version').write_text('\n')
+    assert configure() == '0.3'
+    (tmp_path / '.gspc_version').unlink()
+    # Dots in the expected version must match literally, not as regex wildcards.
+    (component / 'idf_component.yml').write_text(f'version: "{fetch.PINNED_GSP_VERSION.replace(".", "x")}"\n')
+    assert configure() == fetch.PINNED_GSPC_VERSION
+    (component / 'idf_component.yml').write_text('version: "0.1"\n')
+    assert configure() == fetch.PINNED_GSPC_VERSION
+    assert configure('-DMOSAICO_GSPC_VERSION=0.9') == '0.9'

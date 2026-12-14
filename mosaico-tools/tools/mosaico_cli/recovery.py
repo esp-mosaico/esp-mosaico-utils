@@ -7,6 +7,7 @@ import json
 import os
 import re
 import subprocess
+import sys
 import time
 from pathlib import Path
 from typing import Any, Callable
@@ -14,8 +15,8 @@ from typing import Any, Callable
 from .errors import DeviceError, EnvironmentError, OperationError, SelectionError
 from .gateway import GatewaySession, connected_devices, gateway_json, locate_iris_tools
 from .host import HostEnvironmentError, prepare_idf_environment, state_root
-from .registry import DeviceModel
 from .product_contract import COMPATIBILITY
+from .registry import DeviceModel
 from .runtime import RunContext
 from .workspace import WorkspaceConfig
 
@@ -283,8 +284,12 @@ def _stable_port_path(device: str) -> str:
 def _registered_recovery_ports(model: DeviceModel) -> list[str]:
     try:
         from serial.tools import list_ports
-    except ImportError:
-        return []
+    except ImportError as error:
+        raise EnvironmentError(
+            f"ROM port discovery requires pyserial in the Python running mosaico.py: {sys.executable}. "
+            f'Install it with "{sys.executable}" -m pip install pyserial.',
+            details={"module": "serial.tools.list_ports", "python": sys.executable},
+        ) from error
     expected = [
         (
             int(item["vid"], 0),
@@ -347,6 +352,7 @@ def provisioning_candidate(
     mac_reader: Callable[[str], str] | None = None,
 ) -> str:
     """Select a ROM/programming endpoint, not a Vibe Mode Iris connection."""
+    registered_ports = _registered_recovery_ports(model)
     python, script = locate_iris_tools(context.workspace)
     try:
         result = context.run([python, script, "doctor", "--json"], timeout=15)
@@ -361,7 +367,6 @@ def provisioning_candidate(
             "Device configuration channel detection returned an invalid result."
         ) from error
 
-    registered_ports = _registered_recovery_ports(model)
     read_mac = mac_reader or (
         lambda port: read_rom_hardware_mac(context, model, port, idf_path)
     )

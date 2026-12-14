@@ -91,7 +91,6 @@ def main() -> int:
         "tools-owned Recovery",
     )
     excluded = {
-        Path("MIGRATION.md"),
         Path("tools/check_repository_layout.py"),
     }
     for path in ROOT.rglob("*"):

@@ -16,7 +16,7 @@ from shared.gsp.fetch import resolve_release, toolchain_version  # noqa: E402
 TOOLCHAIN = UTILS_ROOT / "mosaico-tools/gsp-toolchain.json"
 MANAGED_GSP = "espressif__esp-gsp"
 PINNED_GSP_VERSION = toolchain_version(TOOLCHAIN, "sim")
-PINNED_GSPC_VERSION = toolchain_version(TOOLCHAIN, "gspc")
+PINNED_GSPC_VERSION = (UTILS_ROOT / "mosaico-tools/.gspc_version").read_text(encoding="utf-8").strip()
 
 
 def _managed_gsp_dir(project_dir: Path) -> Path:
@@ -49,9 +49,20 @@ def resolve_gsp_root(project_dir: Path | None = None) -> Path | None:
     return None
 
 
-def gspc_version(gsp_root: Path | None = None) -> str:
+def gspc_version(gsp_root: Path | None = None, project_dir: Path | None = None) -> str:
+    if project_dir is not None:
+        marker = project_dir / ".gspc_version"
+        if marker.is_file():
+            text = marker.read_text(encoding="utf-8").strip()
+            if text:
+                return text
     root = gsp_root or resolve_gsp_root()
     if root is not None:
+        project_marker = root.parent.parent / ".gspc_version"
+        if root.parent.name == "managed_components" and project_marker.is_file():
+            text = project_marker.read_text(encoding="utf-8").strip()
+            if text:
+                return text
         marker = root / ".gspc_version"
         if marker.is_file():
             text = marker.read_text(encoding="utf-8").strip()
@@ -74,10 +85,11 @@ def gsp_component_version(gsp_root: Path | None = None) -> str:
 def resolve_gspc(
     cache_dir: Path | None = None,
     gsp_root: Path | None = None,
+    project_dir: Path | None = None,
 ) -> Path:
     return resolve_release(
         product="gspc",
-        version=gspc_version(gsp_root),
+        version=gspc_version(gsp_root, project_dir),
         env_var="GSPC_EXECUTABLE",
         cache_dir=cache_dir,
     )
