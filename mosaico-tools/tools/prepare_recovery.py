@@ -27,7 +27,7 @@ IMAGE_FILES = {
     "ota_data": "ota_data_initial.bin",
     "recovery": "vibe-mode.bin",
 }
-RECOVERY_SOURCE_PATHS = (
+VIBE_SOURCE_PATHS = (
     "CMakeLists.txt",
     "cmake",
     "components",
@@ -35,15 +35,20 @@ RECOVERY_SOURCE_PATHS = (
     "partitions.csv",
     "sdkconfig.defaults",
     "tools",
-    "../mosaico-tools/cmake",
-    "../mosaico-tools/components",
-    "../mosaico-tools/include",
-    "../mosaico-tools/product_contract.json",
-    "../ESP-Iris/components/esp_iris",
-    "../shared/ideas",
-    "../mosaico-tools/bootloader_components",
-    "../mosaico-tools/tools/prepare_recovery.py",
-    "../mosaico-tools/tools/boot_intent.py",
+)
+UTILS_SOURCE_PATHS = (
+    "mosaico-tools/cmake",
+    "mosaico-tools/components",
+    "mosaico-tools/include",
+    "mosaico-tools/product_contract.json",
+    "ESP-Iris/components/esp_iris",
+    "shared/ideas",
+    "mosaico-tools/bootloader_components",
+    "mosaico-tools/tools/prepare_recovery.py",
+    "mosaico-tools/tools/boot_intent.py",
+)
+RECOVERY_SOURCE_PATHS = VIBE_SOURCE_PATHS + tuple(
+    f"../{path}" for path in UTILS_SOURCE_PATHS
 )
 
 
@@ -95,7 +100,22 @@ def enabled_config(config: str, name: str) -> bool:
     return f"{name}=y" in config.splitlines()
 
 
-def source_state(source_root: Path) -> tuple[str, bool]:
+def _git_toplevel(path: Path) -> Path | None:
+    try:
+        top = subprocess.run(
+            ["git", "-C", str(path), "rev-parse", "--show-toplevel"],
+            check=True,
+            capture_output=True,
+            text=True,
+        ).stdout.strip()
+        return Path(top).resolve() if top else None
+    except (FileNotFoundError, subprocess.CalledProcessError):
+        return None
+
+
+def source_state(
+    source_root: Path, utils_root: Path | None = None
+) -> tuple[str, bool]:
     try:
         commit = subprocess.run(
             ["git", "-C", str(source_root), "rev-parse", "HEAD"],
@@ -103,15 +123,86 @@ def source_state(source_root: Path) -> tuple[str, bool]:
             capture_output=True,
             text=True,
         ).stdout.strip()
-        changes = subprocess.run(
-            ["git", "-C", str(source_root), "status", "--porcelain", "--", *RECOVERY_SOURCE_PATHS],
+        if utils_root is None:
+            submodule_utils = source_root.parent / "deps" / "esp-mosaico-utils"
+            if submodule_utils.exists():
+                resolved_utils = submodule_utils
+            else:
+                changes = subprocess.run(
+                    [
+                        "git",
+                        "-C",
+                        str(source_root),
+                        "status",
+                        "--porcelain",
+                        "--",
+                        *RECOVERY_SOURCE_PATHS,
+                    ],
+                    check=True,
+                    capture_output=True,
+                    text=True,
+                ).stdout.strip()
+                return commit or "unknown", bool(changes)
+        else:
+            resolved_utils = utils_root
+        source_top = _git_toplevel(source_root)
+        utils_top = _git_toplevel(resolved_utils)
+        if source_top is not None and source_top == utils_top:
+            changes = subprocess.run(
+                [
+                    "git",
+                    "-C",
+                    str(source_root),
+                    "status",
+                    "--porcelain",
+                    "--",
+                    *RECOVERY_SOURCE_PATHS,
+                ],
+                check=True,
+                capture_output=True,
+                text=True,
+            ).stdout.strip()
+            return commit or "unknown", bool(changes)
+
+        vibe_changes = subprocess.run(
+            [
+                "git",
+                "-C",
+                str(source_root),
+                "status",
+                "--porcelain",
+                "--",
+                *VIBE_SOURCE_PATHS,
+            ],
+            check=True,
+            capture_output=True,
+            text=True,
+        ).stdout.strip()
+        if utils_top is None:
+            return commit or "unknown", True
+        subprocess.run(
+            ["git", "-C", str(resolved_utils), "rev-parse", "HEAD"],
+            check=True,
+            capture_output=True,
+            text=True,
+        )
+        utils_changes = subprocess.run(
+            [
+                "git",
+                "-C",
+                str(resolved_utils),
+                "status",
+                "--porcelain",
+                "--",
+                *UTILS_SOURCE_PATHS,
+            ],
             check=True,
             capture_output=True,
             text=True,
         ).stdout.strip()
     except (FileNotFoundError, subprocess.CalledProcessError):
         return "unknown", True
-    return commit or "unknown", bool(changes)
+    return commit or "unknown", bool(vibe_changes or utils_changes)
 
 
 def build_manifest(
@@ -121,6 +212,7 @@ def build_manifest(
     partition_size: int,
     normal_offset: int,
     source_root: Path,
+    utils_root: Path | None = None,
 ) -> dict[str, Any]:
     description = read_json(description_path)
     try:
@@ -140,7 +232,7 @@ def build_manifest(
         config_key = "CONFIG_IDF_TARGET" if key == "chip_target" else "CONFIG_ESP_IRIS_" + key.upper()
         if values.get(config_key) != json.dumps(expected):
             raise RecoveryImageError(f"Recovery build does not satisfy {config_key}")
-    source_commit, source_dirty = source_state(source_root)
+    source_commit, source_dirty = source_state(source_root, utils_root)
     return {
         "schema_version": SCHEMA_VERSION,
         "compatibility": PRODUCT_CONTRACT["compatibility"],
@@ -295,6 +387,11 @@ def parser() -> argparse.ArgumentParser:
     metadata.add_argument("--manifest", type=Path)
     metadata.add_argument("--project-description", type=Path)
     result.add_argument("--source-root", type=Path, default=Path.cwd())
+    result.add_argument(
+        "--utils-root",
+        type=Path,
+        default=Path(__file__).resolve().parents[2],
+    )
     result.add_argument("--target", required=True)
     result.add_argument("--bootloader-offset", required=True)
     result.add_argument("--partition-table-offset", required=True)
@@ -337,6 +434,7 @@ def main() -> int:
                 partition_size,
                 normal_offset,
                 arguments.source_root,
+                arguments.utils_root,
             )
         )
         validate(

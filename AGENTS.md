@@ -15,8 +15,10 @@ owning directory first; keep logs on disk and report short error excerpts.
 - `mosaico-tools/`: host CLI, templates, public Recovery ABI, app adapter and bootloader.
 - `shared/`: consumer-independent GSP acquisition and Ideas display resources;
   never import consumer implementations or locate their private files.
-- `firmware/recovery/`: pre-built Vibe Mode bundle for reviewed Recovery operations.
-  Do not commit generated binaries to the source checkout.
+
+Reviewed Vibe Mode bundles are distributed via the multi-source Recovery API
+and cached locally by `mosaico.py`; do not commit generated firmware binaries
+to this repository.
 
 No nested Iris submodule. Apps, BSP pins and `.mosaico.json` belong to consuming
 workspaces.

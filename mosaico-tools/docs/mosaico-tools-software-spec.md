@@ -37,7 +37,7 @@ mosaico-tools provides workspace entry point `mosaico.py`, project/game template
 | ID | Specification |
 | --- | --- |
 | TOOL-PROJ-01 | User projects live in host-workspace `projects/`, with workspace settings in `.mosaico.json`; this module owns public templates, tools and configuration schemas. |
-| TOOL-PROJ-02 | `project init` uses this module's Hello World template; `game create` uses public game templates or explicitly selected complete BSP examples, never copying Vibe Mode as a user application. |
+| TOOL-PROJ-02 | `project init` renders the workspace's configured `workspace.init_template` (such as this module's Hello World template); `game create` uses public game templates or explicitly selected complete BSP examples, never copying Vibe Mode as a user application. |
 | TOOL-PROJ-03 | Check names, target directories, dependencies and template parameters before creation; support preview, roll back failed creation and never overwrite existing projects. |
 | TOOL-PROJ-04 | Project creation needs no device; template-only creation needs no configured ESP-IDF build environment. Builds and simulation check their own dependencies. |
 | TOOL-PROJ-05 | Portable templates use declared path anchors and version constraints. Manage GSP, game-engine and BSP dependencies per template, without mixing Vibe Mode's independent dependencies. |

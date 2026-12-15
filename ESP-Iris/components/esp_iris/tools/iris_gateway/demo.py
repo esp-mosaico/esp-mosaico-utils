@@ -9,8 +9,8 @@ import random
 import struct
 import time
 import zlib
-from collections.abc import AsyncIterator
-from typing import Any, Awaitable, Callable, Dict
+from collections.abc import AsyncIterator, Awaitable, Callable
+from typing import Any
 
 from .boot_identity import boot_id_text
 from .compat import remove_prefix
@@ -18,7 +18,7 @@ from .console_input import encode_console_line
 from .firmware import inspect_firmware_image
 from .system_update import SystemUpdateBundle, SystemUpdateComponentKind
 
-EventSink = Callable[[Dict[str, Any]], Awaitable[None]]
+EventSink = Callable[[dict[str, Any]], Awaitable[None]]
 
 
 def _png(width: int = 640, height: int = 360, phase: int = 0) -> bytes:

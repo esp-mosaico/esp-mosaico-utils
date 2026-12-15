@@ -15,7 +15,7 @@ and may use their normal repository workflows.
 
 ## Preconditions
 
-1. Require Python 3.8 or newer and run the source entrypoint from this
+1. Require Python 3.10 or newer and run the source entrypoint from this
    repository:
 
    ```bash

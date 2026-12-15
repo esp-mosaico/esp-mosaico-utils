@@ -4,7 +4,8 @@ from __future__ import annotations
 
 import asyncio
 import uuid
-from typing import Any, Awaitable, Callable, Dict, Optional
+from collections.abc import Awaitable, Callable
+from typing import Any
 
 from .compatibility import validate_update_compatibility
 from .contracts import GatewayHub
@@ -16,8 +17,8 @@ from .system_update import SystemUpdateBundle, SystemUpdateComponentKind
 from .transfer_progress import TransferProgress
 from .update_acceptance import validate_updated_contract
 
-PreserveCoreDump = Callable[[str], Awaitable[Optional[Dict[str, Any]]]]
-ValidateIdentity = Callable[[Dict[str, Any], Dict[str, Any], str], Dict[str, str]]
+PreserveCoreDump = Callable[[str], Awaitable[dict[str, Any] | None]]
+ValidateIdentity = Callable[[dict[str, Any], dict[str, Any], str], dict[str, str]]
 
 
 async def run_system_update(

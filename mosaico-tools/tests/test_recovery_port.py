@@ -58,6 +58,7 @@ def _check_independent_recovery_holds_both_endpoints_and_verifies_original_devic
         return {"operation_id": "recovery-1", "evidence": {"verification": status}}
 
     patches = {
+        "resolve_reviewed_bundle": mock.Mock(return_value=(tmp_path, manifest)),
         "load_bundle": mock.Mock(return_value=manifest),
         "ensure_gateway": mock.Mock(return_value=session),
         "connected_devices": mock.Mock(return_value=[] if failure == "no_live" else [{"device_id": "device-a", "boot_id": "old"}]),
@@ -102,7 +103,11 @@ class RecoveryPortTests(unittest.TestCase):
         arguments = SimpleNamespace(model=None, source="reviewed", device_id="missing-a",
                                     gateway_profile=None, timeout=180, dry_run=False)
         context = mock.Mock(workspace=WORKSPACE, repository=REPOSITORY)
-        with mock.patch.object(commands, "load_bundle", return_value={"version": "0.1"}), \
+        with mock.patch.object(
+            commands,
+            "resolve_reviewed_bundle",
+            return_value=(Path("/tmp/reviewed"), {"version": "0.1"}),
+        ), \
                 mock.patch.object(commands, "resolve_idf_path", return_value=Path("/idf")), \
                 mock.patch.object(commands, "ensure_gateway"), \
                 mock.patch.object(commands, "connected_devices", return_value=[]), \

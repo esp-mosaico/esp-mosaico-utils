@@ -1,6 +1,6 @@
 # Shared application quality checks
 
-`check_project.py` is a Python 3.8-compatible tool, independent of CLI rendering
+`check_project.py` is a Python 3.10+ compatible tool, independent of CLI rendering
 and firmware dependencies. Generated applications reference this implementation
 from their pre-commit configuration. Keep common rules here; templates contain
 only configuration defaults and project-specific extension settings.

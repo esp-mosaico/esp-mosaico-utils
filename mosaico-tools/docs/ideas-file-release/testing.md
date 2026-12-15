@@ -44,7 +44,7 @@ Default: four upload reception slots with synchronous validation. Configure prod
 ## Package, upload and publish
 
 Use the consuming workspace's own mosaico.py. Build the ordinary application's system-update-bundle first,
-then prepare bilingual author configuration following the [CLI example](../../README.md#publish-a-mosaico-ideas-file-collection).
+then prepare bilingual author configuration following the [CLI publishing guide](publishing.md).
 Populate `project.category_id` and repackage. The local protocol server provides neither a category catalog nor
 existence/enabled/group validation; test ID `123` is acceptable. Production uploads require a real ID from the target site's public categories endpoint.
 
@@ -102,7 +102,7 @@ test extensions also use that launcher and Iris public file APIs, never direct s
 python3 -m pytest mosaico-tools/tests
 # Run Iris's own tests from its tools directory.
 python3 -m pytest tests
-python3 -m ruff check --target-version py38 iris_gateway tests
+python3 -m ruff check --target-version py310 iris_gateway tests
 ```
 
 Host-only fixtures in mosaico-tools/tests/fixtures/ideas_release.py depend on no
@@ -110,11 +110,18 @@ consuming workspace and are not flashable release images. They cover ZIP/JSON/im
 release isolation, repeated draft replacement, published-version deduplication, restart recovery, directory-fault recovery, preview cancellation, offline bilingual behavior, retry bounds and
 list clicks. Host fault injection does not replace 100 MiB concurrency stress, maximum-resource combinations or physical power-loss endurance.
 
-## Download and installation timing
+## Vibe Mode firmware diagnostics (optional)
 
-P0/P1 and this P2 round cover phase timing, fewer duplicate reads per operation and a 4 KiB internal-RAM
-NOR write buffer. Full-image PSRAM caching, multitask pipelines and parallel HTTP are outside this round.
-Downloads still verify persisted per-file digests before firmware-format checks, which separately reread the application image.
+The sections below cover optional firmware-side profiling and host-level worker
+tests when validating Vibe Mode Ideas downloads and installations.
+
+### Download and installation timing
+
+Device instrumentation tracks per-phase timing, avoids duplicate reads per
+operation, and uses a 4 KiB internal-RAM NOR write buffer (full-image PSRAM
+caching, multitask pipelines, and parallel HTTP are out of scope). Downloads still
+verify persisted per-file digests before firmware-format checks, which
+separately reread the application image.
 
 `io_perf` reports microseconds in one summary per file/operation, not per-block logs:
 
@@ -137,13 +144,13 @@ Stable catalog scans do not read NAND firmware; incomplete transactions still un
 (preflight/install), retaining source hash, NOR readback and image checks. Successful refresh does not reread
 NAND firmware or NOR images. Internal-RAM allocation must fail before that component's erase begins.
 
-Device A/B tests use the same device, downloaded Idea and P1 flow, changing only the installer's
+Device A/B tests use the same device, downloaded Idea, and installation flow, changing only the installer's
 4 KiB buffer memory class. PSRAM variants are temporary workspace builds; final sources/devices must
 return to internal RAM. Save both ELFs, maintenance bundles, logs, Boot IDs and phase timings.
 Maintenance target_layout_sha256 must match the actual device table. If app installation changed it,
 repackage offline using the verified app table; never disable layout checks or alter the device table merely to match.
 
-### Download phases, validation deduplication and stack diagnostics
+#### Download phases, validation deduplication and stack diagnostics
 
 Download UI acceptance order: transfer → verify files → check image → save → saved.
 During file verification, bytes/file counts advance and speed is blank. Image checking/saving must not fabricate percentages.
@@ -155,7 +162,7 @@ Host tests cover phase order, no advancement on failure and no boot selection af
 Each installation should emit one app `nor_image` record; ota_0 commit selection must not repeat segment checks.
 Retain NAND SHA, NOR readback SHA and complete image validation. Verification flags cannot cross transactions.
 
-### Persistent HP SRAM worker
+#### Persistent HP SRAM worker
 
 After Wi-Fi initialization, the production Ideas worker reserves a persistent 16 KiB INTERNAL/8BIT/DMA stack,
 receiving serialized tasks through a length-1 pointer queue. Do not restore per-task creation to save idle memory or

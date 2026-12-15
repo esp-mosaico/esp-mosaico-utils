@@ -9,9 +9,8 @@ Recovery commands, protocol identifiers and ABI names remain stable.
 
 | Path | Contents |
 | --- | --- |
-| `ESP-Iris/` | ESP-Iris component, Developer Gateway and Web Workbench (0.2.x) |
-| `mosaico-tools/` | Host CLI and build runner (0.2.x), templates, public Recovery ABI, application adapter and bootloader integration |
-| `firmware/recovery/` | Pre-built Vibe Mode bundle for reviewed Recovery operations |
+| [`ESP-Iris/`](ESP-Iris/README.md) | ESP-Iris component, Developer Gateway and Web Workbench (0.2.x) |
+| [`mosaico-tools/`](mosaico-tools/README.md) | Host CLI and build runner (0.2.x), templates, public Recovery ABI, application adapter and bootloader integration |
 | [`shared/`](shared/README.md) | GSP tool acquisition and Ideas display-resource generation |
 
 See [component boundaries](docs/component-boundaries.md) for ownership and
@@ -27,8 +26,15 @@ Pin this repository once and resolve Iris and Tools from the same revision.
 Run device commands through the consuming workspace's root `mosaico.py`.
 The workspace owns `.mosaico.json`, applications, BSP pins and device evidence.
 
+Vibe Mode firmware is no longer stored in `firmware/recovery/`; reviewed bundles
+are downloaded and cached automatically by `mosaico.py` (or browse and download
+published bundles from the
+[Vibe Mode release page](https://vibe-mode.mosaico.esp-claw.com/)). See
+[Base firmware recovery](mosaico-tools/docs/recovery.md) and the
+[Mosaico Tools README](mosaico-tools/README.md) for details.
+
 ```sh
-# Uses firmware/recovery.
+# Fetches and caches the latest ABI-compatible reviewed Vibe Mode bundle.
 python mosaico.py recover --source reviewed
 
 # Requires an explicitly supplied firmware project.

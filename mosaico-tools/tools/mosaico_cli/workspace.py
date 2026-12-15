@@ -35,6 +35,8 @@ class WorkspaceConfig:
     gateway_source_policy: str = "compatible"
     raylib_path: Path | None = None
     configdep: str = "auto"
+    recovery_api_urls: tuple[str, ...] = ()
+    recovery_bundle_dir: Path | None = None
 
     def resolve(self, value: str) -> Path:
         path = Path(value).expanduser()
@@ -47,7 +49,7 @@ class WorkspaceConfig:
 
     @property
     def recovery_dir(self) -> Path:
-        """Return the reviewed Vibe Mode bundle bundled with this tool version."""
+        """Return an optional local reviewed Vibe Mode bundle path if present."""
         return self.tool_root.parent / "firmware" / "recovery"
 
     @property
@@ -152,6 +154,14 @@ def load_workspace(
     if source_policy not in {"compatible", "exact"}:
         raise EnvironmentError("gateway.source_policy must be compatible or exact")
 
+    recovery_cfg = _object(value.get("recovery", {}), "recovery")
+    raw_api_urls = recovery_cfg.get("api_urls", [])
+    if not isinstance(raw_api_urls, list):
+        raise EnvironmentError("Workspace configuration field 'recovery.api_urls' must be an array.")
+    recovery_api_urls = tuple(
+        _string(item, "recovery.api_urls[]") for item in raw_api_urls
+    )
+
     def workspace_path(raw: Any, name: str) -> Path:
         text = _string(raw, name)
         path = Path(text).expanduser()
@@ -178,6 +188,14 @@ def load_workspace(
 
     raylib = (workspace_path(dependencies["raylib"], "dependencies.raylib")
               if dependencies.get("raylib") is not None else None)
+    recovery_bundle_text = _optional_string(
+        recovery_cfg.get("bundle_dir"), "recovery.bundle_dir"
+    )
+    recovery_bundle_dir = (
+        workspace_path(recovery_bundle_text, "recovery.bundle_dir")
+        if recovery_bundle_text
+        else None
+    )
 
     return WorkspaceConfig(
         tool_root=tool_root.resolve(),
@@ -198,6 +216,8 @@ def load_workspace(
         devices=tuple(dict(item) for item in devices_value),
         gateway_source_policy=source_policy,
         raylib_path=raylib,
+        recovery_api_urls=recovery_api_urls,
+        recovery_bundle_dir=recovery_bundle_dir,
         init_template=(
             workspace_path(workspace["init_template"], "workspace.init_template")
             if "init_template" in workspace else None

@@ -15,7 +15,8 @@ from typing import Any, Callable
 from .errors import DeviceError, EnvironmentError, OperationError, SelectionError
 from .gateway import GatewaySession, connected_devices, gateway_json, locate_iris_tools
 from .host import HostEnvironmentError, prepare_idf_environment, state_root
-from .product_contract import COMPATIBILITY
+from .product_contract import COMPATIBILITY, MINIMUM_RECOVERY_VERSION, PRODUCT_CONTRACT
+from .recovery_feed import version_satisfies
 from .registry import DeviceModel
 from .runtime import RunContext
 from .workspace import WorkspaceConfig
@@ -102,23 +103,37 @@ def _read_verification_record(
 def recovery_verification_details(
     device_id: str,
     status: dict[str, Any],
-    expected_version: str,
+    expected_version: str | None = None,
     workspace: WorkspaceConfig | None = None,
+    *,
+    minimum_version: str | None = None,
 ) -> tuple[bool, dict[str, Any]]:
+    def _matches(candidate: Any) -> bool:
+        if expected_version is not None:
+            return candidate == expected_version
+        if minimum_version is not None:
+            return isinstance(candidate, str) and version_satisfies(candidate, minimum_version)
+        return False
+
     if status.get("firmware_mode") == "recovery":
         capabilities = status.get("capability_names", [])
+        actual_version = status.get("app_version")
         verified = (
             isinstance(capabilities, list)
             and "ota" in capabilities
-            and status.get("app_version") == expected_version
+            and _matches(actual_version)
         )
-        return verified, {
+        details: dict[str, Any] = {
             "source": "live_recovery",
             "firmware_mode": "recovery",
-            "expected_version": expected_version,
-            "actual_version": status.get("app_version"),
+            "actual_version": actual_version,
             "ota_ready": isinstance(capabilities, list) and "ota" in capabilities,
         }
+        if expected_version is not None:
+            details["expected_version"] = expected_version
+        if minimum_version is not None:
+            details["minimum_version"] = minimum_version
+        return verified, details
     records: list[dict[str, Any]] = []
     paths = [_verification_path(device_id)]
     for path in dict.fromkeys(paths):
@@ -127,28 +142,43 @@ def recovery_verification_details(
             continue
         if (
             value.get("device_id") == device_id
-            and value.get("recovery_version") == expected_version
+            and _matches(value.get("recovery_version"))
         ):
-            return True, {
+            details = {
                 "source": "host_record",
                 "firmware_mode": status.get("firmware_mode"),
                 "expected_device_id": device_id,
-                "expected_version": expected_version,
+                "actual_version": value.get("recovery_version"),
                 "records": records,
             }
-    return False, {
+            if expected_version is not None:
+                details["expected_version"] = expected_version
+            if minimum_version is not None:
+                details["minimum_version"] = minimum_version
+            return True, details
+    details = {
         "source": "host_record",
         "firmware_mode": status.get("firmware_mode"),
         "expected_device_id": device_id,
-        "expected_version": expected_version,
         "records": records,
     }
+    if expected_version is not None:
+        details["expected_version"] = expected_version
+    if minimum_version is not None:
+        details["minimum_version"] = minimum_version
+    return False, details
 
 
 def recovery_is_verified(
-    device_id: str, status: dict[str, Any], expected_version: str
+    device_id: str,
+    status: dict[str, Any],
+    expected_version: str | None = None,
+    *,
+    minimum_version: str | None = None,
 ) -> bool:
-    verified, _ = recovery_verification_details(device_id, status, expected_version)
+    verified, _ = recovery_verification_details(
+        device_id, status, expected_version, minimum_version=minimum_version
+    )
     return verified
 
 
