@@ -57,3 +57,9 @@ builds. Full host, frontend and firmware checks remain available in CI.
 
 Vibe Mode, ESP-Iris and ESP-Mosaico Tools have independent versions and release
 tags: `vX.Y.Z`, `esp-iris-vX.Y.Z` and `esp-mosaico-tools-vX.Y.Z`, respectively.
+
+## Contributing
+
+Read [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request. First-time
+contributors sign Espressif's Contributor License Agreement through the CLA
+Assistant; the agreement text is in [CLA.md](CLA.md).
