@@ -11,6 +11,12 @@ from .errors import BuildError
 CONTRACT_PATH = Path(__file__).resolve().parents[2] / "product_contract.json"
 PRODUCT_CONTRACT = json.loads(CONTRACT_PATH.read_text(encoding="utf-8"))
 COMPATIBILITY = PRODUCT_CONTRACT["compatibility"]
+_raw_minimum_recovery = PRODUCT_CONTRACT.get("minimum_recovery_version")
+if not isinstance(_raw_minimum_recovery, str) or not _raw_minimum_recovery.strip():
+    raise ValueError(
+        f"product_contract.json must define a non-empty 'minimum_recovery_version': {CONTRACT_PATH}"
+    )
+MINIMUM_RECOVERY_VERSION: str = _raw_minimum_recovery.strip()
 
 
 

@@ -278,7 +278,7 @@ Independent tool responsibilities:
 | `project validate <zip>` | Offline validation with paths/specific errors, without archive changes |
 | `project upload <zip>` | Upload prevalidated finished ZIP and return a draft synchronously; method/path distinguish create/replace |
 
-Upload never regenerates resources. Explicit retry reads the same ZIP and rechecks size/hash; changed bytes require revalidation. [CLI usage](../../README.md#publish-a-mosaico-ideas-file-collection) defines configuration/options without changing mode exclusivity, preflight or freezing responsibilities.
+Upload never regenerates resources. Explicit retry reads the same ZIP and rechecks size/hash; changed bytes require revalidation. [CLI publishing guide](publishing.md) defines configuration/options without changing mode exclusivity, preflight or freezing responsibilities.
 
 ## Single-ZIP Agent upload API
 
@@ -547,7 +547,7 @@ production acceptance work. Automated rejection/fault/recovery tests cannot repl
 | Offline boot-app selection | Read firmware/manifest.json and fully verify; download is not installation |
 | Unsupported schema/corrupt new format | Reject without conversion/fallback or bypassing ABI/protected-region checks |
 
-Schemas validate structure, enums and some lengths, not ZIP parsing, UTF-8 bytes, global paths, cross-file references, hashes, binaries, permissions or transactions. Public integration runs mosaico-tools/tests; Iris-parser changes add its Python tests and retain Python 3.8. Device builds require validated ESP-IDF 6.2+/ESP32-S31 plus resource/hardware tests. Device operations use consuming-workspace mosaico.py only; never erase identities, credentials or partitions without explicit authorization.
+Schemas validate structure, enums and some lengths, not ZIP parsing, UTF-8 bytes, global paths, cross-file references, hashes, binaries, permissions or transactions. Public integration runs mosaico-tools/tests; Iris-parser changes add its Python tests and target Python 3.10+. Device builds require validated ESP-IDF 6.2+/ESP32-S31 plus resource/hardware tests. Device operations use consuming-workspace mosaico.py only; never erase identities, credentials or partitions without explicit authorization.
 
 ## Implementation references and deliverables
 

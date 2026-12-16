@@ -12,7 +12,7 @@ permissions:
 
 jobs:
   pack:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
@@ -34,8 +34,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, macos-15-intel, windows-2022]
-        python: ['3.8', '3.12']
+        os: [ubuntu-latest, macos-latest, windows-latest]
+        python: ['3.10', '3.12']
     runs-on: ${{ matrix.os }}
     steps:
       - name: Preserve component bytes
@@ -60,7 +60,7 @@ jobs:
   browser:
     needs: pack
     timeout-minutes: 20
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
@@ -90,7 +90,7 @@ jobs:
     needs: [pack, host, browser]
     timeout-minutes: 10
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     permissions:
       contents: read
       statuses: write

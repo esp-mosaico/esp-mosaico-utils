@@ -72,6 +72,9 @@ def test_recover_prepares_then_submits_one_operation(tmp_path, monkeypatch, mana
     record = Mock()
     for name, value in {
         "resolve_idf_path": Mock(return_value=Path("/idf")),
+        "resolve_reviewed_bundle": Mock(
+            return_value=(tmp_path, {"version": "0.2.0", "images": {"recovery": {"file": "vibe-mode.bin"}}})
+        ),
         "load_bundle": Mock(return_value={"version": "0.2.0", "images": {"recovery": {"file": "vibe-mode.bin"}}}),
         "ensure_gateway": Mock(return_value=session),
         "connected_devices": Mock(return_value=[before] if managed else []),

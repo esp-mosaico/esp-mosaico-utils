@@ -87,7 +87,7 @@ HTTP API v2 are incompatible with 0.1; follow the packaged
 before upgrading across a state schema boundary; downgrading executables alone
 does not undo a state migration.
 
-The Gateway supports Python 3.8 and newer with the dependency lock's version
+The Gateway requires Python 3.10 or newer with the dependency lock's version
 markers. Its Python environment is separate from ESP-IDF. The component-root
 launcher offers `setup` and `doctor`; existing `tools/esp_iris.py` integrations
 continue to work. Physical-device validation is primarily on Linux; host tests

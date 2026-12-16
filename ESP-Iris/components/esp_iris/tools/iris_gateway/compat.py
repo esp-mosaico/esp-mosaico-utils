@@ -1,4 +1,4 @@
-"""Compatibility helpers for the supported Python 3.8+ runtime range."""
+"""Compatibility helpers for the supported Python 3.10+ runtime range."""
 
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ T = TypeVar("T")
 
 
 class StrEnum(str, enum.Enum):
-    """Python 3.8-compatible subset of :class:`enum.StrEnum`."""
+    """Python 3.10-compatible subset of :class:`enum.StrEnum`."""
 
     def __str__(self) -> str:
         return str.__str__(self)
@@ -74,7 +74,7 @@ async def to_thread(function: Callable[..., T], /, *args: Any, **kwargs: Any) ->
 def remove_prefix(value: str, prefix: str) -> str:
     """Return *value* without *prefix* when it is present."""
 
-    return value[len(prefix) :] if value.startswith(prefix) else value
+    return value.removeprefix(prefix)
 
 
 __all__ = ["BooleanOptionalAction", "StrEnum", "remove_prefix", "to_thread"]

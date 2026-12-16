@@ -75,7 +75,10 @@ class PrepareSystemUpdateTests(unittest.TestCase):
             self.assertEqual((stage / "ui_apps.bin").read_bytes(), b"ui apps")
             self.assertEqual(manifest["schema"], "esp-iris-system-update/0.2")
             self.assertNotIn("source_layout_sha256", manifest)
-            self.assertEqual(manifest["minimum_recovery_version"], "0.2.0")
+            self.assertEqual(
+                manifest["minimum_recovery_version"],
+                MODULE.PRODUCT_CONTRACT["minimum_recovery_version"],
+            )
             self.assertEqual(
                 [item["kind"] for item in manifest["components"]],
                 ["partition_table", "application", "data"],

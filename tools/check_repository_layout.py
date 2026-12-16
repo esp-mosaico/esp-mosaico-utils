@@ -9,7 +9,6 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 IRIS = ROOT / "ESP-Iris"
-RECOVERY = ROOT / "vibe-mode"
 
 
 def fail(message: str) -> None:
@@ -24,28 +23,18 @@ def main() -> int:
         IRIS / "components" / "esp_iris" / "tools" / "system_update_bundle.py",
         ROOT / "mosaico-tools" / "mosaico.py",
         ROOT / "mosaico-tools" / "tools" / "mosaico_cli" / "__init__.py",
+        ROOT / "mosaico-tools" / "tools" / "mosaico_cli" / "recovery_feed.py",
         ROOT / "mosaico-tools" / "product_contract.json",
         ROOT / "mosaico-tools" / "recovery" / "CMakeLists.txt",
     )
-    recovery_manifest = ROOT / "firmware" / "recovery" / "manifest.json"
-    if not RECOVERY.is_dir() or recovery_manifest.exists():
-        required += (recovery_manifest,)
     for path in required:
         if not path.is_file():
             fail(f"required file is missing: {path.relative_to(ROOT)}")
             errors += 1
 
-    if RECOVERY.is_dir():
-        manifest = RECOVERY / "main" / "idf_component.yml"
-        override = re.search(
-            r"^\s*override_path:\s*(\S+)\s*$",
-            manifest.read_text(encoding="utf-8"),
-            re.MULTILINE,
-        )
-        expected_component = (IRIS / "components" / "esp_iris").resolve()
-        if override is None or (manifest.parent / override.group(1)).resolve() != expected_component:
-            fail("Recovery component manifest does not resolve the sibling ESP-Iris checkout")
-            errors += 1
+    if (ROOT / "firmware" / "recovery").exists():
+        fail("firmware/recovery binaries must not be committed to esp-mosaico-utils")
+        errors += 1
 
     iris_manifest = (IRIS / "components" / "esp_iris" / "idf_component.yml").read_text(
         encoding="utf-8"
@@ -113,7 +102,7 @@ def main() -> int:
                 fail(f"retired reference {value!r} remains in {relative}")
                 errors += 1
 
-    for path in (IRIS / ".gitmodules", RECOVERY / ".gitmodules"):
+    for path in (IRIS / ".gitmodules",):
         if path.exists():
             fail(f"nested submodule metadata remains: {path.relative_to(ROOT)}")
             errors += 1

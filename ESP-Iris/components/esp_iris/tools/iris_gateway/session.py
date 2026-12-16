@@ -10,7 +10,8 @@ import secrets
 import struct
 import time
 import zlib
-from typing import Any, Awaitable, Callable, Dict
+from collections.abc import Awaitable, Callable
+from typing import Any
 
 from . import ota_transport, system_update_transport
 from . import session_observations as observations
@@ -43,12 +44,11 @@ from .protocol import (
 from .state_machine import SessionEvent, SessionState, session_transition
 from .system_update import SystemUpdateBundle
 
-EventCallback = Callable[[Dict[str, Any]], Awaitable[None]]
-ProgressCallback = Callable[[Dict[str, Any]], Awaitable[None]]
-MediaCallback = Callable[[Dict[str, Any]], Awaitable[None]]
+EventCallback = Callable[[dict[str, Any]], Awaitable[None]]
+ProgressCallback = Callable[[dict[str, Any]], Awaitable[None]]
+MediaCallback = Callable[[dict[str, Any]], Awaitable[None]]
 ReadyCallback = Callable[["DeviceSession"], Awaitable[None]]
 _LOGGER = logging.getLogger(__name__)
-
 
 async def _discard_media(event: dict[str, Any]) -> None:
     del event

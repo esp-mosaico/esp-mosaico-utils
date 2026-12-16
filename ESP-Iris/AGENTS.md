@@ -7,7 +7,7 @@ React/Vite `frontend/`. Examples are in `examples/`; hardware fixtures in
 `test_apps/`. Generated builds, managed components and caches are not source.
 
 Follow the root AGENTS.md and WORKFLOW.md. Run affected host tests from
-`components/esp_iris/tools`, preserve Python 3.8 support, and run Ruff for changed
+`components/esp_iris/tools`, preserve Python 3.10+ support, and run Ruff for changed
 Python files. Workbench changes use affected Vitest tests and `npm run build`;
 use Playwright for affected browser flows. Regenerate and commit `frontend/dist`
 when frontend source changes. Install dependencies only when needed.

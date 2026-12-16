@@ -106,8 +106,7 @@ def serial_port_key(path: str) -> str:
         path = path.replace("/dev/tty.", "/dev/cu.")
     # COM names are absolute device names, not paths relative to a workspace.
     com_name = path.upper()
-    if com_name.startswith("\\\\.\\"):
-        com_name = com_name[4:]
+    com_name = com_name.removeprefix("\\\\.\\")
     if re.fullmatch(r"COM[0-9]+", com_name):
         return com_name
     return os.path.normcase(os.path.realpath(path))

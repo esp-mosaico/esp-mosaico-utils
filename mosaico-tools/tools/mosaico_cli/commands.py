@@ -41,6 +41,7 @@ from .gateway import (
 )
 from .project import discover_artifacts, partition_table_flash_sha256, resolve_project
 from .recovery import (
+    MINIMUM_RECOVERY_VERSION,
     load_bundle,
     provisioning_candidate,
     read_rom_hardware_mac,
@@ -52,7 +53,9 @@ from .recovery import (
     rom_hardware_mac,
     rom_identity_command,
     source_project,
+    version_satisfies,
 )
+from .recovery_feed import resolve_reviewed_bundle
 from .recovery_port import serial_jtag_candidate
 from .registry import select_model
 from .runtime import (
@@ -637,11 +640,23 @@ def install(arguments: Any, context: RunContext) -> dict[str, Any]:
         f"({artifacts.image.stat().st_size} bytes, {artifacts.target})"
     )
     model = select_model(workspace, None)
-    recovery_directory = workspace.recovery_dir
+    required_recovery_version: str | None = None
     if candidate_project is not None:
         recovery_directory = candidate_project / "build-mosaico-vibe-mode" / "recovery-current"
         context.status("validation: explicitly using the current-source Vibe Mode candidate")
-    recovery_manifest = load_bundle(recovery_directory, model.target)
+        recovery_manifest = load_bundle(recovery_directory, model.target)
+        required_recovery_version = str(recovery_manifest.get("version") or "")
+    elif getattr(arguments, "recovery_version", None):
+        required_recovery_version = str(arguments.recovery_version)
+        if not version_satisfies(required_recovery_version, MINIMUM_RECOVERY_VERSION):
+            raise SelectionError(
+                f"Requested Vibe Mode version {required_recovery_version!r} is older than the "
+                f"minimum supported version {MINIMUM_RECOVERY_VERSION!r}.",
+                details={
+                    "requested_version": required_recovery_version,
+                    "minimum_version": MINIMUM_RECOVERY_VERSION,
+                },
+            )
     if artifacts.target != model.target:
         raise BuildError(
             f"The project target is {artifacts.target!r}, but the device requires "
@@ -662,10 +677,18 @@ def install(arguments: Any, context: RunContext) -> dict[str, Any]:
     status = _recovery_verification_status(
         device, gateway_json(context, session, "status", device_id)
     )
-    recovery_version = str(recovery_manifest.get("version") or "")
-    recovery_verified, verification = recovery_verification_details(
-        device_id, status, recovery_version, workspace
-    )
+    if required_recovery_version is not None:
+        recovery_verified, verification = recovery_verification_details(
+            device_id, status, required_recovery_version, workspace
+        )
+    else:
+        recovery_verified, verification = recovery_verification_details(
+            device_id,
+            status,
+            None,
+            workspace,
+            minimum_version=MINIMUM_RECOVERY_VERSION,
+        )
     context.note(
         "recovery verification: "
         + json.dumps(verification, ensure_ascii=False, sort_keys=True)
@@ -678,8 +701,9 @@ def install(arguments: Any, context: RunContext) -> dict[str, Any]:
         )
     # Product requirements are data submitted with the operation. Iris owns
     # transition, reconnect, live verification and writing as one state machine.
-    preconditions = {"recovery_version": recovery_version,
-                     "partition_table_sha256": expected_layout_sha256}
+    preconditions: dict[str, str] = {"partition_table_sha256": expected_layout_sha256}
+    if required_recovery_version is not None:
+        preconditions["recovery_version"] = required_recovery_version
     context.status(f"ota: starting recovery-first installation ({arguments.validation})")
     try:
         operation = run_ota(
@@ -711,9 +735,20 @@ def install(arguments: Any, context: RunContext) -> dict[str, Any]:
         ) from error
     completed = operation.get("operation", operation)
     evidence = (completed.get("result") or {}).get("recovery") or {}
-    if evidence.get("device_id") == device_id and evidence.get("recovery_version") == recovery_version:
+    evidence_version = evidence.get("recovery_version")
+    version_matches = (
+        isinstance(evidence_version, str)
+        and (
+            evidence_version == required_recovery_version
+            if required_recovery_version is not None
+            else version_satisfies(evidence_version, MINIMUM_RECOVERY_VERSION)
+        )
+    )
+    if evidence.get("device_id") == device_id and version_matches:
         try:
-            record_recovery_verification(device_id, recovery_version, evidence.get("boot_id"))
+            record_recovery_verification(
+                device_id, str(evidence_version), evidence.get("boot_id")
+            )
         except OSError as error:
             context.note(f"warning: could not refresh Vibe Mode verification: {error}")
     context.status("validation: installed application is connected and healthy")
@@ -751,10 +786,18 @@ def recover(arguments: Any, context: RunContext) -> dict[str, Any]:
     )
     idf_path = resolve_idf_path(workspace, recovery_project)
     context.status(f"idf: environment ready at {idf_path}")
-    bundle_dir = workspace.recovery_dir
+    bundle_dir: Path | None = None
     manifest: dict[str, Any] | None = None
     if arguments.source == "reviewed":
-        manifest = load_bundle(bundle_dir, model.target)
+        bundle_dir, manifest = resolve_reviewed_bundle(
+            model.target,
+            workspace=workspace,
+            version=getattr(arguments, "recovery_version", None),
+            bundle_dir=getattr(arguments, "recovery_bundle_dir", None),
+            api_urls=getattr(arguments, "recovery_api_url", None),
+            offline=bool(getattr(arguments, "offline", False)),
+            status=context.status,
+        )
         recovery_image = manifest.get("images", {}).get("recovery", {})
         context.status(
             f"bundle: verified {manifest.get('version', 'unknown')} "
@@ -915,6 +958,8 @@ def recover(arguments: Any, context: RunContext) -> dict[str, Any]:
     recovery_definitions = {
         "MOSAICO_RECOVERY_SOURCE": arguments.source,
     }
+    if arguments.source == "reviewed" and bundle_dir is not None:
+        recovery_definitions["RECOVERY_PREBUILT_DIR"] = bundle_dir.resolve().as_posix()
     if recovery_components:
         recovery_definitions["EXTRA_COMPONENT_DIRS"] = ";".join(
             path.resolve().as_posix() for path in recovery_components

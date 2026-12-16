@@ -54,6 +54,15 @@ class MosaicoArgumentParser(argparse.ArgumentParser):
                 self.error(f"current requires {flag} PATH to the Vibe Mode firmware project")
             if source != "current" and path is not None:
                 self.error(f"{flag} is only valid with the current source")
+            if source == "current":
+                for opt_attr, opt_flag in (
+                    ("recovery_version", "--recovery-version"),
+                    ("recovery_bundle_dir", "--recovery-bundle-dir"),
+                    ("recovery_api_url", "--recovery-api-url"),
+                    ("offline", "--offline"),
+                ):
+                    if getattr(result, opt_attr, None):
+                        self.error(f"{opt_flag} is only valid with the reviewed source")
         return result
 
     def error(self, message: str) -> NoReturn:
@@ -271,6 +280,10 @@ def build_parser() -> argparse.ArgumentParser:
         help="Required with --recovery-source current: firmware project path (relative to cwd)",
     )
     install_parser.add_argument(
+        "--recovery-version",
+        help="Optional exact Vibe Mode version required when using the reviewed recovery source",
+    )
+    install_parser.add_argument(
         "--validation",
         choices=("elf-sha256", "version"),
         default="elf-sha256",
@@ -359,6 +372,24 @@ def build_parser() -> argparse.ArgumentParser:
     recover_parser.add_argument(
         "--source-path",
         help="Required with --source current: firmware project path (relative to cwd)",
+    )
+    recover_parser.add_argument(
+        "--recovery-version",
+        help="Reviewed Vibe Mode version to fetch or select (default: latest compatible release)",
+    )
+    recover_parser.add_argument(
+        "--recovery-bundle-dir",
+        help="Local directory containing a reviewed Vibe Mode bundle (offline override)",
+    )
+    recover_parser.add_argument(
+        "--recovery-api-url",
+        action="append",
+        help="Override Recovery manifest API URLs (can be specified multiple times in priority order)",
+    )
+    recover_parser.add_argument(
+        "--offline",
+        action="store_true",
+        help="Do not contact network APIs; use the newest cached reviewed Vibe Mode bundle",
     )
     recover_identity = recover_parser.add_mutually_exclusive_group()
     recover_identity.add_argument(

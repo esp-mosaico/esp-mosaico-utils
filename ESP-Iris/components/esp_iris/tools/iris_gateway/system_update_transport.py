@@ -11,7 +11,8 @@ import asyncio
 import contextlib
 import secrets
 import struct
-from typing import Any, Awaitable, Callable, Dict, Protocol
+from collections.abc import Awaitable, Callable
+from typing import Any, Protocol
 
 from .protocol import (
     Capability,
@@ -31,7 +32,7 @@ class ReadyInfo(Protocol):
 
 WaitReady = Callable[[float], Awaitable[ReadyInfo]]
 Request = Callable[[int, int, bytes, float], Awaitable[Frame]]
-ProgressCallback = Callable[[Dict[str, Any]], Awaitable[None]]
+ProgressCallback = Callable[[dict[str, Any]], Awaitable[None]]
 
 
 def decode_system_update_status(payload: bytes) -> dict[str, Any]:

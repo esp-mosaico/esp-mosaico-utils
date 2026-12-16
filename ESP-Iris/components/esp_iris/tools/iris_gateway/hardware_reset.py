@@ -7,11 +7,12 @@ not call this module. Sequence values are pySerial assertion booleans.
 from __future__ import annotations
 
 import time
-from typing import Callable, Iterable, Protocol, Tuple
+from collections.abc import Callable, Iterable
+from typing import Protocol
 
 from .chip_targets import target_from_name
 
-Step = Tuple[str, float]
+Step = tuple[str, float]
 
 
 class SerialControlLines(Protocol):

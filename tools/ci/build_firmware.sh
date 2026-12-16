@@ -83,10 +83,59 @@ build_system() {
     build_iris disabled test_apps/disabled
 
     local recovery_build="$repository_root/build-ci-recovery"
+    local ci_bundle="$recovery_build/ci-reviewed-bundle"
+    python - "$repository_root" "$ci_bundle" <<'PY'
+import hashlib
+import json
+import sys
+from pathlib import Path
+
+repo = Path(sys.argv[1])
+bundle = Path(sys.argv[2])
+bundle.mkdir(parents=True, exist_ok=True)
+sys.path.insert(0, str(repo / "mosaico-tools" / "tools"))
+from boot_intent import bootstrap_image
+
+contract = json.loads((repo / "mosaico-tools" / "product_contract.json").read_text(encoding="utf-8"))
+files = {
+    "bootloader": ("bootloader.bin", 0x2000, b"\xe9" + b"\x00" * 255),
+    "partition_table": ("partition-table.bin", 0x8000, b"\xaa\x50" + b"\x00" * 3070),
+    "ota_data": ("ota_data_initial.bin", 0x9000, bootstrap_image()),
+    "recovery": ("vibe-mode.bin", 0x20000, b"\xe9" + b"\x00" * 511),
+}
+images = {}
+for key, (filename, offset, data) in files.items():
+    (bundle / filename).write_bytes(data)
+    images[key] = {
+        "file": filename,
+        "offset": f"0x{offset:x}",
+        "size": len(data),
+        "sha256": hashlib.sha256(data).hexdigest(),
+    }
+manifest = {
+    "schema_version": 3,
+    "compatibility": contract["compatibility"],
+    "project": "vibe-mode",
+    "profile": "recovery",
+    "version": "0.2.0",
+    "target": "esp32s31",
+    "idf_version": "ci-fixture",
+    "source": {"commit": "ci-fixture", "dirty": False},
+    "layout": {
+        "recovery_partition": {"name": "vibe_mode", "subtype": "test", "offset": "0x20000", "size": "0x1c0000"},
+        "application_partition": {"name": "main_app", "subtype": "ota_0", "offset": "0x210000"},
+    },
+    "initial_boot": {"partition": "vibe_mode", "ota_data_image": "ota_data_initial.bin", "expected_mode": "recovery"},
+    "security": {"secure_boot": False, "flash_encryption": False},
+    "images": images,
+}
+(bundle / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+PY
     idf.py \
         -C "$repository_root/mosaico-tools/recovery" \
         -B "$recovery_build" \
         -D "SDKCONFIG=$recovery_build/sdkconfig" \
+        -D "RECOVERY_PREBUILT_DIR=$ci_bundle" \
         mosaico-recover-prepare
 
     local application_build="$repository_root/build-ci-recovery-app"

@@ -1934,7 +1934,7 @@ class RecoveryCommandTests(unittest.TestCase):
                         "mosaico_cli.commands.discover_artifacts", return_value=artifacts
                     )
                 )
-                patches.enter_context(
+                bundle_loader = patches.enter_context(
                     mock.patch(
                         "mosaico_cli.commands.load_bundle",
                         return_value={"version": "2.1.1-recovery"},
@@ -1989,13 +1989,55 @@ class RecoveryCommandTests(unittest.TestCase):
 
             self.assertEqual(result["status"], "succeeded")
             self.assertEqual(order, ["ota"])
+            bundle_loader.assert_not_called()
             enter.assert_not_called()
             inventory.assert_not_called()
             ota.assert_called_once()
             self.assertEqual(ota.call_args.kwargs["preconditions"], {
-                "recovery_version": "2.1.1-recovery", "partition_table_sha256": layout_sha256,
+                "partition_table_sha256": layout_sha256,
             })
             record.assert_called_once_with("device", "2.1.1-recovery", 11)
+
+            arguments.recovery_version = "2.1.1-recovery"
+            with ExitStack() as patches:
+                patches.enter_context(
+                    mock.patch("mosaico_cli.commands.resolve_project", return_value=project)
+                )
+                patches.enter_context(
+                    mock.patch(
+                        "mosaico_cli.commands.discover_artifacts", return_value=artifacts
+                    )
+                )
+                patches.enter_context(
+                    mock.patch("mosaico_cli.commands.ensure_gateway", return_value=session)
+                )
+                patches.enter_context(
+                    mock.patch("mosaico_cli.commands.connected_devices", return_value=[normal])
+                )
+                patches.enter_context(
+                    mock.patch("mosaico_cli.commands.gateway_json", return_value=normal)
+                )
+                patches.enter_context(
+                    mock.patch(
+                        "mosaico_cli.commands.recovery_verification_details",
+                        return_value=(True, {"source": "persistent_record"}),
+                    )
+                )
+                ota_exact = patches.enter_context(
+                    mock.patch(
+                        "mosaico_cli.commands.run_ota",
+                        return_value={"result": {"recovery": {
+                            "device_id": "device", "recovery_version": "2.1.1-recovery", "boot_id": 12}}},
+                    )
+                )
+                record_exact = patches.enter_context(
+                    mock.patch("mosaico_cli.commands.record_recovery_verification")
+                )
+                install(arguments, context)
+            self.assertEqual(ota_exact.call_args.kwargs["preconditions"], {
+                "recovery_version": "2.1.1-recovery", "partition_table_sha256": layout_sha256,
+            })
+            record_exact.assert_called_once_with("device", "2.1.1-recovery", 12)
 
     def test_install_propagates_gateway_precondition_failure(self) -> None:
         with ExitStack() as _contexts:
@@ -2377,8 +2419,8 @@ class RecoveryCommandTests(unittest.TestCase):
         with ExitStack() as contexts:
             contexts.enter_context(
                 mock.patch(
-                    "mosaico_cli.commands.load_bundle",
-                    return_value={"version": "0.1.1", "images": {"recovery": {}}},
+                    "mosaico_cli.commands.resolve_reviewed_bundle",
+                    return_value=(Path("/tmp/reviewed"), {"version": "0.1.1", "images": {"recovery": {}}}),
                 )
             )
             contexts.enter_context(

@@ -24,8 +24,8 @@ set(recovery_tool "${CMAKE_CURRENT_LIST_DIR}/../tools/prepare_recovery.py")
 set(recovery_output_dir "${CMAKE_BINARY_DIR}/recovery")
 if(NOT EXISTS "${RECOVERY_PREBUILT_DIR}/manifest.json")
     message(FATAL_ERROR
-        "The reviewed Recovery bundle is not included in this checkout. "
-        "Use the CI public snapshot or the published GitHub checkout.")
+        "No reviewed Recovery bundle was found at ${RECOVERY_PREBUILT_DIR}. "
+        "Run 'mosaico.py recover' to fetch and cache it automatically, or pass -DRECOVERY_PREBUILT_DIR=PATH.")
 endif()
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
     "${RECOVERY_PREBUILT_DIR}/manifest.json")

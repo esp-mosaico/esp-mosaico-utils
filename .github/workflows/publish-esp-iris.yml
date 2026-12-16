@@ -1,0 +1,268 @@
+name: Publish ESP-Iris
+
+on:
+  push:
+    tags:
+      - 'esp-iris-v*'
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: Publishing target
+        required: true
+        default: staging
+        type: choice
+        options:
+          - staging
+          - production
+      tag:
+        description: Tag to validate against (optional for staging)
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+env:
+  PYTHONUTF8: "1"
+  IRIS_REQUIRE_HOST_CC: "1"
+
+jobs:
+  pack:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - name: Install host and component manager dependencies
+        run: >-
+          python -m pip install --disable-pip-version-check
+          'idf-component-manager==3.*'
+          -r ESP-Iris/components/esp_iris/tools/requirements.lock
+          -r ESP-Iris/components/esp_iris/tools/requirements-test.txt
+      - name: Lint manifest and pack component
+        run: |
+          compote manifest lint ESP-Iris/components/esp_iris/idf_component.yml ESP-Iris/components/esp_iris/examples
+          compote component pack --project-dir "$GITHUB_WORKSPACE/ESP-Iris/components/esp_iris" --name esp_iris --dest-dir "$GITHUB_WORKSPACE/iris-package"
+          mv iris-package/esp_iris_*.tgz iris-package/esp_iris.tgz
+          (cd ESP-Iris/components/esp_iris/tools && IRIS_PACKAGE_ARCHIVE="$GITHUB_WORKSPACE/iris-package/esp_iris.tgz" python -m pytest -q --ignore=tests/e2e)
+          python ESP-Iris/tools/check_component_package.py iris-package/esp_iris.tgz --work-dir iris-package-host --report iris-package/package-check.json
+          (cd iris-package && sha256sum esp_iris.tgz > SHA256SUMS)
+      - uses: actions/upload-artifact@v7
+        with:
+          name: esp-iris-release-archive
+          path: |
+            iris-package/esp_iris.tgz
+            iris-package/SHA256SUMS
+            iris-package/package-check.json
+          retention-days: 30
+
+  build-consumers:
+    needs: pack
+    timeout-minutes: 60
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - idf_version: "5.5"
+            target: "esp32h2"
+            idf_revision: "a45de8ccca14543ede6e6342f1e16931a9c601ac"
+            transport: "usj"
+          - idf_version: "6.2"
+            target: "esp32s31"
+            idf_revision: "188e3e55bb20505b5fa9dc49ee390bf42c58b4ee"
+            transport: "usb"
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v8
+        with:
+          name: esp-iris-release-archive
+          path: iris-package
+      - uses: actions/checkout@v7
+        with:
+          repository: espressif/esp-idf
+          ref: ${{ matrix.idf_revision }}
+          path: .idf/esp-idf
+          submodules: recursive
+          persist-credentials: false
+      - name: Install ESP-IDF tools
+        shell: bash
+        run: |
+          export IDF_PATH="$GITHUB_WORKSPACE/.idf/esp-idf"
+          export IDF_TOOLS_PATH="$GITHUB_WORKSPACE/.idf/tools"
+          "$IDF_PATH/install.sh" "${{ matrix.target }}"
+          echo "IDF_PATH=$IDF_PATH" >> "$GITHUB_ENV"
+          echo "IDF_TOOLS_PATH=$IDF_TOOLS_PATH" >> "$GITHUB_ENV"
+      - name: Build packaged example against IDF ${{ matrix.idf_version }}
+        shell: bash
+        run: |
+          source "$IDF_PATH/export.sh"
+          python -m pip install --disable-pip-version-check -r ESP-Iris/components/esp_iris/tools/requirements.txt
+          (cd iris-package && sha256sum -c SHA256SUMS)
+          python ESP-Iris/tools/check_component_package.py iris-package/esp_iris.tgz \
+            --work-dir "iris-package-check-${{ matrix.idf_version }}" \
+            --build --target "${{ matrix.target }}" --transport "${{ matrix.transport }}" \
+            --report "iris-package-idf${{ matrix.idf_version }}.json"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: iris-consumer-idf-${{ matrix.idf_version }}
+          path: iris-package-idf${{ matrix.idf_version }}.json
+          retention-days: 30
+
+  stage:
+    needs: [pack, build-consumers]
+    if: github.event_name == 'workflow_dispatch' && inputs.mode == 'staging'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: esp-iris-staging
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v8
+        with:
+          name: esp-iris-release-archive
+          path: iris-package
+      - uses: actions/checkout@v7
+        with:
+          repository: espressif/esp-idf
+          ref: a45de8ccca14543ede6e6342f1e16931a9c601ac
+          path: .idf/esp-idf
+          submodules: recursive
+          persist-credentials: false
+      - name: Upload and verify on staging registry
+        shell: bash
+        env:
+          IDF_COMPONENT_API_TOKEN: ${{ secrets.IDF_COMPONENT_STAGING_API_TOKEN }}
+          IDF_COMPONENT_REGISTRY_URL: https://components-staging.espressif.com
+        run: |
+          test -n "$IDF_COMPONENT_API_TOKEN"
+          export IDF_PATH="$GITHUB_WORKSPACE/.idf/esp-idf"
+          export IDF_TOOLS_PATH="$GITHUB_WORKSPACE/.idf/tools"
+          "$IDF_PATH/install.sh" esp32h2
+          source "$IDF_PATH/export.sh"
+          python -m pip install --disable-pip-version-check 'idf-component-manager==3.*' -r ESP-Iris/components/esp_iris/tools/requirements.txt
+          (cd iris-package && sha256sum -c SHA256SUMS)
+          compote component upload \
+            --project-dir "$GITHUB_WORKSPACE/ESP-Iris/components/esp_iris" \
+            --namespace espressif --name esp_iris \
+            --archive "$GITHUB_WORKSPACE/iris-package/esp_iris.tgz" \
+            --allow-existing
+          python ESP-Iris/tools/check_component_package.py iris-package/esp_iris.tgz \
+            --work-dir iris-staging-check \
+            --registry-url "$IDF_COMPONENT_REGISTRY_URL" \
+            --build --target esp32h2 --transport usj
+
+  publish:
+    needs: [pack, build-consumers]
+    if: >-
+      startsWith(github.ref, 'refs/tags/esp-iris-v') &&
+      (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.mode == 'production'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: esp-iris-registry
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v8
+        with:
+          name: esp-iris-release-archive
+          path: iris-package
+      - name: Verify release tag and package
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          python -m pip install --disable-pip-version-check 'idf-component-manager==3.*' -r ESP-Iris/components/esp_iris/tools/requirements.lock
+          (cd iris-package && sha256sum -c SHA256SUMS)
+          python ESP-Iris/tools/check_component_package.py iris-package/esp_iris.tgz \
+            --work-dir iris-package-release-check \
+            --tag "$RELEASE_TAG" \
+            --report iris-reports/release.json
+      - name: Publish to ESP Component Registry
+        uses: espressif/upload-components-ci-action@v2
+        with:
+          namespace: espressif
+          components: "esp_iris: ESP-Iris/components/esp_iris"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: iris-release-report
+          path: iris-reports/
+          retention-days: 90
+
+  verify:
+    needs: [pack, publish]
+    timeout-minutes: 60
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - idf_version: "5.5"
+            target: "esp32h2"
+            idf_revision: "a45de8ccca14543ede6e6342f1e16931a9c601ac"
+            transport: "usj"
+          - idf_version: "6.2"
+            target: "esp32s31"
+            idf_revision: "188e3e55bb20505b5fa9dc49ee390bf42c58b4ee"
+            transport: "usb"
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v8
+        with:
+          name: esp-iris-release-archive
+          path: iris-package
+      - uses: actions/checkout@v7
+        with:
+          repository: espressif/esp-idf
+          ref: ${{ matrix.idf_revision }}
+          path: .idf/esp-idf
+          submodules: recursive
+          persist-credentials: false
+      - name: Verify published package from production Registry
+        shell: bash
+        env:
+          RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          export IDF_PATH="$GITHUB_WORKSPACE/.idf/esp-idf"
+          export IDF_TOOLS_PATH="$GITHUB_WORKSPACE/.idf/tools"
+          "$IDF_PATH/install.sh" "${{ matrix.target }}"
+          source "$IDF_PATH/export.sh"
+          python -m pip install --disable-pip-version-check 'idf-component-manager==3.*' -r ESP-Iris/components/esp_iris/tools/requirements.txt
+          (cd iris-package && sha256sum -c SHA256SUMS)
+          python ESP-Iris/tools/check_component_package.py iris-package/esp_iris.tgz \
+            --work-dir "iris-production-check-${{ matrix.idf_version }}" \
+            --tag "$RELEASE_TAG" \
+            --registry-url https://components.espressif.com \
+            --build --target "${{ matrix.target }}" --transport "${{ matrix.transport }}" \
+            --report "iris-production-check-${{ matrix.idf_version }}.json"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: iris-production-verify-${{ matrix.idf_version }}
+          path: iris-production-check-${{ matrix.idf_version }}.json
+          retention-days: 90

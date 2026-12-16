@@ -31,7 +31,6 @@ jobs:
         with:
           python-version: "3.12"
       - run: python tools/check_repository_layout.py
-      - run: python tools/check_recovery_bundle.py
       - run: python mosaico-tools/mosaico.py --version
 
   host:
@@ -157,7 +156,7 @@ jobs:
           -r ESP-Iris/components/esp_iris/tools/requirements-dev.txt
       - run: python tools/check_esp_iris_budgets.py --group source_lines
         working-directory: ESP-Iris
-      - run: python -m ruff check --target-version py38 iris_gateway tests
+      - run: python -m ruff check --target-version py310 iris_gateway tests
         working-directory: ESP-Iris/components/esp_iris/tools
       - run: python -m mypy iris_gateway
         working-directory: ESP-Iris/components/esp_iris/tools

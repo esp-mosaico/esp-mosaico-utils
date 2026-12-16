@@ -8,7 +8,7 @@ lightweight UI and does not load GSP.
 
 | Directory | Responsibility | Dependencies |
 | --- | --- | --- |
-| [gsp](gsp/README.md) | Acquire selected GSP tools and expose them to CMake | Python 3.8+ standard library; CMake for build integration |
+| [gsp](gsp/README.md) | Acquire selected GSP tools and expose them to CMake | Python 3.10+ standard library; CMake for build integration |
 | [ideas](ideas/README.md) | Generate display/1, MIFF/1 and optional icon bytes | Optional host imaging and text-shaping libraries |
 
 Shared modules do not import consumers or locate their private files. Callers

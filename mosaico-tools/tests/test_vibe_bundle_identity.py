@@ -32,11 +32,31 @@ def check_bundle(packager, images, manifest):
 
 
 def test_reviewed_bundle_staging_preserves_original_identity(packager, tmp_path):
-    reviewed = TOOLS.parent / "firmware/recovery"
-    if not (reviewed / "manifest.json").is_file():
-        pytest.skip("the GitLab source checkout receives this bundle in CI's public snapshot")
-    manifest = json.loads((reviewed / "manifest.json").read_text())
-    images = {name: reviewed / item["file"] for name, item in manifest["images"].items()}
+    reviewed = tmp_path / "reviewed-fixture"
+    reviewed.mkdir()
+    images = {}
+    for name, filename in packager.IMAGE_FILES.items():
+        path = reviewed / filename
+        path.write_bytes(packager.bootstrap_image() if name == "ota_data" else b"\xe9reviewed-image")
+        images[name] = path
+    config = tmp_path / "reviewed.sdkconfig"
+    lines = ["CONFIG_FACTORY_RECOVERY_FIRMWARE=y"]
+    for key, value in packager.PRODUCT_CONTRACT["compatibility"].items():
+        key = "CONFIG_IDF_TARGET" if key == "chip_target" else "CONFIG_ESP_IRIS_" + key.upper()
+        lines.append(key + "=" + json.dumps(value))
+    config.write_text("\n".join(lines) + "\n")
+    description = tmp_path / "reviewed_project_description.json"
+    description.write_text(json.dumps({
+        "project_name": "vibe-mode", "project_version": "0.5.0", "target": "esp32s31",
+        "config_file": str(config), "git_revision": "test-idf",
+    }))
+    manifest = packager.build_manifest(
+        images, description,
+        {"bootloader": 0x2000, "partition_table": 0x8000,
+         "ota_data": 0x9000, "recovery": 0x20000},
+        0x1C0000, 0x210000, tmp_path,
+    )
+    (reviewed / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
     check_bundle(packager, images, manifest)
     output = tmp_path / "reviewed"
     packager.atomic_stage(output, images, manifest)

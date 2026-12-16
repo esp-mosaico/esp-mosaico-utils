@@ -11,6 +11,7 @@ from __future__ import annotations
 import dataclasses
 import enum
 import hashlib
+import itertools
 import json
 import pathlib
 import tempfile
@@ -428,10 +429,7 @@ def load_system_update_bundle(
             (item.target_offset, item.target_offset + item.size, item.id)
             for item in components
         )
-        # itertools.pairwise is unavailable on the supported Python 3.8/3.9.
-        for previous, current in zip(
-            ordered_regions, ordered_regions[1:]
-        ):
+        for previous, current in itertools.pairwise(ordered_regions):
             if current[0] < previous[1]:
                 raise ValueError(
                     f"components {previous[2]} and {current[2]} overlap in target Flash"

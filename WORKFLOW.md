@@ -10,7 +10,7 @@ Replace owner/case placeholders with the affected name.
 | --- | --- |
 | Tools | Relevant `mosaico-tools/tests/test_<owner>.py` |
 | Shared resources/fetch | Relevant `shared/ideas/tests` or `shared/gsp/tests` |
-| Iris host/protocol | From `ESP-Iris/components/esp_iris/tools`: `python -m pytest -q tests/test_<owner>.py` (Python 3.8 compatible) |
+| Iris host/protocol | From `ESP-Iris/components/esp_iris/tools`: `python -m pytest -q tests/test_<owner>.py` (Python 3.10+) |
 | Workbench | From `ESP-Iris/components/esp_iris/tools/frontend`: affected Vitest test and `npm run build`; Playwright only for affected browser flows |
 
 Host tooling or documentation changes do not require an IDF build.
