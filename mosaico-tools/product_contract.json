@@ -10,7 +10,7 @@
   "partition_table_offset": 32768,
   "partition_table_region_bytes": 4096,
   "application_region_start": 2097152,
-  "minimum_recovery_version": "0.5.1",
+  "minimum_recovery_version": "0.3.0",
   "immutable_layout": {
     "otadata": [
       "data",
