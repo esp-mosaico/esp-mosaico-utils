@@ -141,6 +141,7 @@ operations, storage, and troubleshooting.
 - Public device API, mDNS, and file-volume registration: [esp_iris.h](include/esp_iris.h)
 - Console integration: [esp_iris_console.h](include/esp_iris_console.h)
 - Wire security and service contracts: [protocol specification](protocol/spec.md)
+- CDC0 console/data mode switching is specified in the [protocol specification](protocol/spec.md).
 - TCP discovery example: [tcp_wifi](examples/tcp_wifi/README.md)
 - File-volume example: [file_transfer](examples/file_transfer/README.md)
 - Host ownership and security: [Gateway guide](tools/README.md#access-and-authentication)
