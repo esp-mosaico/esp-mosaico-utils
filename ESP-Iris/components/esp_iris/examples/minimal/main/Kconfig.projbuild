@@ -1,0 +1,4 @@
+config ESP_IRIS_TEST_WEBUSB_ECHO
+    bool "Test raw WebUSB loopback instead of Iris data on the vendor interface"
+    depends on ESP_IRIS_TRANSPORT_WEBUSB
+    default n

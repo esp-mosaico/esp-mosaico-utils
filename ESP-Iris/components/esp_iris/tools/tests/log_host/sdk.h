@@ -44,7 +44,7 @@ typedef struct {
     int (*close_p)(void *, int);
     int (*fstat_p)(void *, int, struct stat *);
 } esp_vfs_fs_ops_t;
-extern iris_runtime_t g_iris;
+extern iris_runtime_t g_iris, g_iris_data;
 static void _lock_acquire_recursive(_lock_t *lock) { }
 static void _lock_release_recursive(_lock_t *lock) { }
 static void xTaskNotifyGive(void *task) { }

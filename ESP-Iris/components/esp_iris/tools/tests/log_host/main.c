@@ -6,7 +6,7 @@
 #include "esp_iris_startup.c"
 #undef fopen
 
-iris_runtime_t g_iris;
+iris_runtime_t g_iris, g_iris_data = {.data_link = true};
 static const esp_vfs_fs_ops_t *ops;
 static void *vfs_context;
 static bool fail_register, fail_open;
@@ -78,9 +78,23 @@ int main(void)
     assert(!iris_log_pop(&g_iris, UINT32_MAX, &record));
     assert(g_iris_log_storage.retained_bytes > 0); /* Crash evidence survives TX. */
 
+#if CONFIG_ESP_IRIS_TRANSPORT_WEBUSB
+    iris_log_webusb_follow(true);
+    assert(!iris_log_pop(&g_iris_data, UINT32_MAX, &record));
+    fprintf(stdout, "live log\n");
+    assert(iris_log_pop(&g_iris, UINT32_MAX, &record));
+    assert(!iris_log_pop(&g_iris_data, 16, &record));
+    assert(iris_log_pop(&g_iris_data, UINT32_MAX, &record));
+    assert(record.length == 9 && !memcmp(record.data, "live log\n", 9));
+#endif
     /* A late reader gets the remaining records in order, with loss counted. */
     for (unsigned i = 0; i < 200; ++i) fprintf(stdout, "boot line %03u\n", i);
     assert(g_iris.log_dropped_bytes > 0);
+#if CONFIG_ESP_IRIS_TRANSPORT_WEBUSB
+    assert(g_iris_data.log_dropped_bytes == g_iris.log_dropped_bytes);
+    iris_log_webusb_follow(false);
+    assert(!iris_log_pop(&g_iris_data, UINT32_MAX, &record));
+#endif
     assert(g_iris.log_used <= CONFIG_ESP_IRIS_LOG_RING_BYTES);
     unsigned previous = 0, count = 0;
     while (iris_log_pop(&g_iris, UINT32_MAX, &record)) {
