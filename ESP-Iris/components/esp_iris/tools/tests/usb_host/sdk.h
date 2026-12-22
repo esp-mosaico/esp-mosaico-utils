@@ -15,9 +15,11 @@
 #define CONFIG_ESP_IRIS_USB_PID 2
 #define CONFIG_ESP_IRIS_USB_TASK_STACK_SIZE 4096
 #define TUSB_DESC_DEVICE 1
+#define TUSB_DESC_DEVICE_QUALIFIER 6
 #define TUSB_CLASS_MISC 2
 #define MISC_SUBCLASS_COMMON 3
 #define MISC_PROTOCOL_IAD 4
+#define TINYUSB_PORT_HIGH_SPEED_0 1U
 #define TUD_CONFIG_DESC_LEN 1
 #define TUD_CDC_DESC_LEN 1
 #define TUD_CONFIG_DESCRIPTOR(...) 0
@@ -66,12 +68,18 @@ typedef struct {
         bDeviceProtocol, bMaxPacketSize0, idVendor, idProduct, bcdDevice,
         iManufacturer, iProduct, iSerialNumber, bNumConfigurations;
 } tusb_desc_device_t;
+typedef struct {
+    unsigned bLength, bDescriptorType, bcdUSB, bDeviceClass, bDeviceSubClass,
+        bDeviceProtocol, bMaxPacketSize0, bNumConfigurations, bReserved;
+} tusb_desc_device_qualifier_t;
 typedef struct { struct { bool dtr, rts; } line_state_changed_data; } cdcacm_event_t;
 typedef struct { int id; } tinyusb_event_t;
 typedef struct {
+    unsigned port;
     struct { unsigned size; } task;
     struct {
-        const void *device;
+        const tusb_desc_device_t *device;
+        const tusb_desc_device_qualifier_t *qualifier;
         const char **string;
         size_t string_count;
         const uint8_t *full_speed_config, *high_speed_config;
@@ -92,8 +100,21 @@ static void iris_notify_worker(iris_runtime_t *runtime) { }
 static bool fake_suspended;
 static bool fake_mounted = true;
 static int install_events[3], install_event_count;
+#if CONFIG_IDF_TARGET_ESP32P4
+static unsigned rcc_atomic_depth;
+#define PERIPH_RCC_ATOMIC() \
+    for (bool _iris_rcc = (++rcc_atomic_depth, true); _iris_rcc; --rcc_atomic_depth, _iris_rcc = false)
+#define EXPECTED_RHPORT TINYUSB_PORT_HIGH_SPEED_0
+#else
+#define EXPECTED_RHPORT 0U
+#endif
+
 static esp_err_t tinyusb_driver_install(const tinyusb_config_t *config)
 {
+    assert(config->port == EXPECTED_RHPORT);
+    assert(config->descriptor.device != NULL);
+    assert(config->descriptor.qualifier != NULL);
+    assert(config->descriptor.qualifier->bcdUSB == config->descriptor.device->bcdUSB);
     ++installs; clock_enabled = !fail_install;
     if (fail_install) return ESP_FAIL;
     for (int i = 0; i < install_event_count; ++i) {
@@ -134,11 +155,21 @@ static size_t tinyusb_cdcacm_write_queue(unsigned itf, const uint8_t *data, size
 static esp_err_t tinyusb_cdcacm_write_flush(unsigned itf, unsigned timeout)
 { ++flush_calls; assert(clock_enabled); return ESP_OK; }
 static void dcd_int_disable(unsigned rhport)
-{ assert(rhport == 0 && stop_step == 0); stop_step = 1; }
+{ assert(rhport == EXPECTED_RHPORT && stop_step == 0); stop_step = 1; }
 static void usb_utmi_ll_reset_register(void)
-{ assert(stop_step == 1 && clock_enabled); stop_step = 2; }
+{
+#if CONFIG_IDF_TARGET_ESP32P4
+    assert(rcc_atomic_depth == 1);
+#endif
+    assert(stop_step == 1 && clock_enabled); stop_step = 2;
+}
 static void usb_utmi_ll_enable_bus_clock(bool enabled)
-{ assert(stop_step == 2 && !enabled); stop_step = 3; clock_enabled = false; }
+{
+#if CONFIG_IDF_TARGET_ESP32P4
+    assert(rcc_atomic_depth == 1);
+#endif
+    assert(stop_step == 2 && !enabled); stop_step = 3; clock_enabled = false;
+}
 
 #if CONFIG_ESP_IRIS_USB_AUTO_DOWNLOAD
 #define LP_SYSTEM_REG_SYS_CTRL_REG 1

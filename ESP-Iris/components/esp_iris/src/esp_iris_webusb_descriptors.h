@@ -18,7 +18,7 @@ static uint8_t const iris_webusb_bos_descriptor[] = {
     TUD_BOS_MS_OS_20_DESCRIPTOR(IRIS_MS_OS_20_DESCRIPTOR_SET_LEN, IRIS_MS_OS_20_VENDOR_CODE),
 };
 
-// Configuration 1, interface 4 only. ESP32-S31's active configuration gives
+// Configuration 1, interface 4 only. The active USB configuration on ESP32-S31 and ESP32-P4 gives
 // interface 4 to the Iris vendor transport. Its stable Windows device
 // interface class GUID is {7E8A1D62-41B5-4C76-9F30-3B2A6C8D5E14}.
 static uint8_t const iris_ms_os_20_descriptor_set[] = {

@@ -4,6 +4,9 @@
 #include "esp_log.h"
 #include "esp_system.h"
 #include "hal/usb_utmi_ll.h"
+#if CONFIG_IDF_TARGET_ESP32P4
+#include "esp_private/periph_ctrl.h"
+#endif
 #include "device/dcd.h"
 #include "tinyusb.h"
 #include "tinyusb_cdc_acm.h"
@@ -68,7 +71,11 @@ static atomic_bool s_shutting_down;
 static atomic_bool s_console_host_seen;
 static atomic_uint s_console_activity_tick;
 #define IRIS_USB_CONSOLE_SETTLE_MS 50U
+#if CONFIG_IDF_TARGET_ESP32P4
+#define IRIS_USB_RHPORT TINYUSB_PORT_HIGH_SPEED_0
+#else
 #define IRIS_USB_RHPORT 0U /* ESP32-S31's single DWC controller. */
+#endif
 
 /* Callback publication and protocol-worker snapshots share this lock. Never
  * call TinyUSB I/O under it: the stack has its own FIFO locks. Runtime pointers
@@ -85,8 +92,8 @@ static void usb_invalidate_locked(unsigned itf)
     ++s_link[itf].generation;
 }
 
-/* S31's pinned SDK resets CPUs without resetting the HS USB DMA engine.
- * Its old RX/SETUP addresses may be code in the next application. Shutdown
+/* The HS USB DMA engine may retain RX/SETUP addresses across CPU reset;
+ * those addresses may be code in the next application. Shutdown
  * can run on the Iris worker itself, so do not wait for that worker or free
  * TinyUSB queues here. Quiesce hardware without waiting for the protocol worker;
  * the imminent CPU reset ends the remaining task/resource lifetimes. */
@@ -97,8 +104,15 @@ static void usb_shutdown(void)
     iris_webusb_bus_reset();
 #endif
     dcd_int_disable(IRIS_USB_RHPORT);
+#if CONFIG_IDF_TARGET_ESP32P4
+    PERIPH_RCC_ATOMIC() {
+        usb_utmi_ll_reset_register();
+        usb_utmi_ll_enable_bus_clock(false);
+    }
+#else
     usb_utmi_ll_reset_register();
     usb_utmi_ll_enable_bus_clock(false);
+#endif
 #if CONFIG_ESP_IRIS_USB_AUTO_DOWNLOAD
     /* Set the boot condition only after the old DMA engine is quiescent. */
     if (atomic_load(&s_download_requested))
@@ -152,6 +166,19 @@ static const tusb_desc_device_t s_device = {
     .bcdDevice = IRIS_USB_REVISION, .iManufacturer = 1, .iProduct = 2, .iSerialNumber = 3,
     .bNumConfigurations = 1,
 };
+#if TUD_OPT_HIGH_SPEED
+static const tusb_desc_device_qualifier_t s_qualifier = {
+    .bLength = sizeof(tusb_desc_device_qualifier_t),
+    .bDescriptorType = TUSB_DESC_DEVICE_QUALIFIER,
+    .bcdUSB = IRIS_USB_VERSION,
+    .bDeviceClass = TUSB_CLASS_MISC,
+    .bDeviceSubClass = MISC_SUBCLASS_COMMON,
+    .bDeviceProtocol = MISC_PROTOCOL_IAD,
+    .bMaxPacketSize0 = CFG_TUD_ENDPOINT0_SIZE,
+    .bNumConfigurations = 1,
+    .bReserved = 0,
+};
+#endif
 #define IRIS_USB_CONFIG_BYTES (TUD_CONFIG_DESC_LEN + IRIS_USB_CDC_COUNT * TUD_CDC_DESC_LEN + IRIS_VENDOR_BYTES)
 #define IRIS_USB_CONFIG_HEAD TUD_CONFIG_DESCRIPTOR(1, IRIS_USB_CDC_COUNT * 2 + IRIS_VENDOR_COUNT, 0, \
     IRIS_USB_CONFIG_BYTES, 0, 100)
@@ -319,12 +346,14 @@ esp_err_t iris_usb_device_acquire(iris_runtime_t *runtime)
         }
         s_serial[sizeof(s_serial) - 1] = '\0';
         tinyusb_config_t config = TINYUSB_DEFAULT_CONFIG(usb_device_event_callback, NULL);
+        config.port = IRIS_USB_RHPORT;
         config.task.size = CONFIG_ESP_IRIS_USB_TASK_STACK_SIZE;
         config.descriptor.device = &s_device;
         config.descriptor.string = s_strings;
         config.descriptor.string_count = sizeof(s_strings) / sizeof(s_strings[0]);
         config.descriptor.full_speed_config = s_fs_config;
 #if TUD_OPT_HIGH_SPEED
+        config.descriptor.qualifier = &s_qualifier;
         config.descriptor.high_speed_config = s_hs_config;
 #endif
         taskENTER_CRITICAL(&s_link_lock);

@@ -15,10 +15,11 @@ behavior.
 | --- | --- | --- |
 | TCP | `sdkconfig.defaults` | Independent text/control and binary data ports; an application layer must provide networking |
 | Application USB CDC0 + CDC1 | `sdkconfig.usb.defaults` | ESP32-S31; CDC0 text/control, CDC1 binary data |
+| Application USB CDC0 + CDC1 | `sdkconfig.p4-usb.defaults` | ESP32-P4 USB HS; CDC0 text/control, CDC1 binary data; ESP-IDF 5.5+ |
 | USB Serial/JTAG | `sdkconfig.usj.defaults` | Standard text console with Iris commands; JTAG remains available, no data link |
 | Multi transport | `sdkconfig.multi.defaults` | ESP32-S31; control and data links negotiate independently and bind to the same owner/device/boot |
 
-## WebUSB on S31
+## WebUSB on S31 and P4
 
 Build the USB profile with the [WebUSB](../../docs/webusb.md) overlay
 using a fresh configuration. From this directory run
@@ -26,6 +27,13 @@ using a fresh configuration. From this directory run
 ```bash
 idf.py -B build-webusb -D IDF_TARGET=esp32s31 -D SDKCONFIG=build-webusb/sdkconfig \
   -D 'SDKCONFIG_DEFAULTS=sdkconfig.usb.defaults;sdkconfig.webusb.defaults' build
+```
+
+For ESP32-P4 (ESP-IDF 5.5 or later), use its USB HS port and a separate build:
+
+```bash
+idf.py -B build-p4-webusb -D IDF_TARGET=esp32p4 -D SDKCONFIG=build-p4-webusb/sdkconfig \
+  -D 'SDKCONFIG_DEFAULTS=sdkconfig.p4-usb.defaults;sdkconfig.webusb.defaults' build
 ```
 
 For a raw loopback fixture use a separate build and sdkconfig, appending
@@ -75,6 +83,12 @@ idf.py -C components/esp_iris/examples/minimal \
   -B build-minimal-usb \
   -D SDKCONFIG="$PWD/build-minimal-usb/sdkconfig" \
   -D SDKCONFIG_DEFAULTS=sdkconfig.usb.defaults build
+
+idf.py -C components/esp_iris/examples/minimal \
+  -B build-minimal-p4-usb \
+  -D IDF_TARGET=esp32p4 \
+  -D SDKCONFIG="$PWD/build-minimal-p4-usb/sdkconfig" \
+  -D SDKCONFIG_DEFAULTS=sdkconfig.p4-usb.defaults build
 
 idf.py -C components/esp_iris/examples/minimal \
   -B build-minimal-usj \

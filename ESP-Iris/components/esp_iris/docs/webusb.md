@@ -1,7 +1,11 @@
-# WebUSB on ESP32-S31
+# WebUSB on ESP32-S31 and ESP32-P4
 
 Enable WebUSB alongside both CDC functions in an application USB build.
 The [minimal example](../examples/minimal/README.md) includes an overlay for this profile.
+On ESP32-P4, connect the USB 2.0 high-speed OTG port; the full-speed OTG
+controller does not have enough IN endpoints for both CDC functions and WebUSB.
+The P4 profile supports ESP-IDF 5.5 and later. Automatic ROM download entry through
+CDC0 is currently available only on ESP32-S31.
 
 ```ini
 CONFIG_ESP_IRIS_TRANSPORT_USB=y
