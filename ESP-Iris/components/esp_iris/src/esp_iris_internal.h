@@ -322,6 +322,8 @@ void iris_transport_renew_claim(iris_runtime_t *runtime);
 void iris_transport_disconnect(iris_runtime_t *runtime);
 
 #if CONFIG_ESP_IRIS_TRANSPORT_USB
+esp_err_t iris_usb_device_acquire(iris_runtime_t *runtime);
+void iris_usb_device_release(void);
 extern const iris_transport_ops_t g_iris_usb_transport_ops;
 void iris_usb_console_wait(void);
 #endif

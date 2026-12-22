@@ -271,14 +271,10 @@ static void usb_device_event_callback(tinyusb_event_t *event, void *arg)
     taskEXIT_CRITICAL(&s_link_lock);
 }
 
-static esp_err_t usb_start(iris_runtime_t *runtime, iris_transport_state_t *state)
+/* The protocol worker alone acquires and releases the shared USB stack.
+ * A transport may lose arbitration while another interface is still live. */
+esp_err_t iris_usb_device_acquire(iris_runtime_t *runtime)
 {
-    if (runtime == NULL || state == NULL) return ESP_ERR_INVALID_ARG;
-    if (state->driver_started) return ESP_OK;
-    const unsigned itf = interface_for(runtime);
-    if (itf >= IRIS_USB_CDC_COUNT) return ESP_ERR_NOT_SUPPORTED;
-    if (s_state[itf] != NULL) return ESP_ERR_INVALID_STATE;
-    if (itf == 0) atomic_store(&s_console_host_seen, false);
     if (s_users == 0) {
         static const char hex[] = "0123456789abcdef";
         for (size_t i = 0; i < sizeof(runtime->hardware_mac); ++i) {
@@ -332,6 +328,25 @@ static esp_err_t usb_start(iris_runtime_t *runtime, iris_transport_state_t *stat
         }
 #endif
     }
+    ++s_users;
+    return ESP_OK;
+}
+
+void iris_usb_device_release(void)
+{
+    if (--s_users == 0) usb_driver_uninstall();
+}
+
+static esp_err_t usb_start(iris_runtime_t *runtime, iris_transport_state_t *state)
+{
+    if (runtime == NULL || state == NULL) return ESP_ERR_INVALID_ARG;
+    if (state->driver_started) return ESP_OK;
+    const unsigned itf = interface_for(runtime);
+    if (itf >= IRIS_USB_CDC_COUNT) return ESP_ERR_NOT_SUPPORTED;
+    if (s_state[itf] != NULL) return ESP_ERR_INVALID_STATE;
+    if (itf == 0) atomic_store(&s_console_host_seen, false);
+    esp_err_t err = iris_usb_device_acquire(runtime);
+    if (err != ESP_OK) return err;
     atomic_store(&state->host_open, false);
     atomic_store(&state->disconnect_pending, false);
     taskENTER_CRITICAL(&s_link_lock);
@@ -348,16 +363,15 @@ static esp_err_t usb_start(iris_runtime_t *runtime, iris_transport_state_t *stat
         .cdc_port = itf, .callback_rx = cdc_rx_callback,
         .callback_line_state_changed = cdc_line_state_callback,
     };
-    esp_err_t err = tinyusb_cdcacm_init(&cdc);
+    err = tinyusb_cdcacm_init(&cdc);
     if (err != ESP_OK) {
         taskENTER_CRITICAL(&s_link_lock);
         s_runtime[itf] = NULL;
         s_state[itf] = NULL;
         taskEXIT_CRITICAL(&s_link_lock);
-        if (s_users == 0) usb_driver_uninstall();
+        iris_usb_device_release();
         return err;
     }
-    ++s_users;
     state->driver_started = true;
     state->link_up = state->reported_link_up = false;
     return ESP_OK;
@@ -377,7 +391,7 @@ static void usb_stop(iris_runtime_t *runtime, iris_transport_state_t *state)
     s_runtime[itf] = NULL;
     s_state[itf] = NULL;
     taskEXIT_CRITICAL(&s_link_lock);
-    if (--s_users == 0) usb_driver_uninstall();
+    iris_usb_device_release();
     state->driver_started = false;
     atomic_store(&state->host_open, false);
     atomic_store(&state->disconnect_pending, false);
