@@ -74,14 +74,14 @@ static esp_err_t queue_frame(iris_runtime_t *runtime, uint8_t channel,
         .payload_size = payload_size,
     };
     size_t wire_size = 0;
-    esp_err_t err = runtime->data_link ? iris_frame_encode(runtime->tx_wire,
+    esp_err_t err = iris_binary_wire(runtime) ? iris_frame_encode(runtime->tx_wire,
                                       ESP_IRIS_MAX_WIRE_FRAME_SIZE, &header,
                                       payload, payload_size, &wire_size)
         : iris_console_frame_encode(runtime->tx_wire + 2, IRIS_CONSOLE_RECORD_BYTES - 2,
                                     &header, payload, payload_size, false,
                                     &wire_size);
     if (err == ESP_OK) {
-        if (!runtime->data_link) {
+        if (!iris_binary_wire(runtime)) {
             /* A preceding partial application line cannot swallow the marker. */
             runtime->tx_wire[0] = '\r';
             runtime->tx_wire[1] = '\n';
@@ -142,6 +142,10 @@ static esp_err_t queue_hello(iris_runtime_t *runtime)
     capabilities |= ESP_IRIS_CAP_TASK_MEMORY;
 #endif
     const uint8_t transport = (uint8_t)iris_runtime_transport_kind(runtime);
+#if CONFIG_ESP_IRIS_USB_CONSOLE_DATA_SWITCH
+    if (!runtime->data_link && runtime->transport.active_ops == &g_iris_usb_transport_ops)
+        capabilities |= ESP_IRIS_CAP_CONSOLE_DATA_SWITCH;
+#endif
     const uint8_t auth_mode = iris_services_auth_mode(runtime);
     const uint32_t reset_reason = (uint32_t)esp_reset_reason();
 

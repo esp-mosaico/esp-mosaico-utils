@@ -139,6 +139,14 @@ static QueueHandle_t s_completion_queue;
 static TaskHandle_t s_file_task;
 static atomic_uint s_active_token = ATOMIC_VAR_INIT(0);
 static uint32_t s_next_token;
+#if CONFIG_ESP_IRIS_USB_CONSOLE_DATA_SWITCH
+static atomic_bool s_handle_open;
+
+bool iris_files_busy(void)
+{
+    return atomic_load(&s_active_token) != 0 || atomic_load(&s_handle_open);
+}
+#endif
 static iris_file_task_context_t *s_task_context;
 static uint32_t s_allocated_bytes;
 
@@ -1103,16 +1111,25 @@ static void file_task(void *argument)
                 context->receipt.session_id == context->work.session_id) {
                 context->receipt.valid = false;
             }
+#if CONFIG_ESP_IRIS_USB_CONSOLE_DATA_SWITCH
+            atomic_store(&s_handle_open, context->handle.kind != IRIS_FILE_HANDLE_NONE);
+#endif
             continue;
         }
         process_work(&context->work, &context->completion, &context->handle,
                      &context->receipt);
+#if CONFIG_ESP_IRIS_USB_CONSOLE_DATA_SWITCH
+        atomic_store(&s_handle_open, context->handle.kind != IRIS_FILE_HANDLE_NONE);
+#endif
         (void)xQueueSend(s_completion_queue, &context->completion, 0);
         if (g_iris.task != NULL) {
             xTaskNotifyGive(g_iris.task);
         }
     }
     close_handle(&context->handle);
+#if CONFIG_ESP_IRIS_USB_CONSOLE_DATA_SWITCH
+    atomic_store(&s_handle_open, false);
+#endif
     s_file_task = NULL;
     vTaskDelete(NULL);
 }

@@ -206,6 +206,14 @@ config ESP_IRIS_DATA_LINK
         USB exposes CDC interface 1 for data; TCP uses a separate port.
         UART and USB Serial/JTAG provide the printable control link only.
 
+config ESP_IRIS_USB_CONSOLE_DATA_SWITCH
+    bool "Allow USB CDC0 to switch to binary data mode"
+    depends on ESP_IRIS_TRANSPORT_USB && ESP_IRIS_DATA_LINK
+    default y
+    help
+        A bound console session can temporarily use the binary data services
+        without opening CDC1. Disconnect or idle expiry restores the console.
+
 config ESP_IRIS_TRANSPORT_WEBUSB
     bool "WebUSB data interface"
     depends on ESP_IRIS_TRANSPORT_USB && ESP_IRIS_DATA_LINK

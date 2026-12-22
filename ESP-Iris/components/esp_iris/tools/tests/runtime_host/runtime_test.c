@@ -1416,7 +1416,99 @@ static void test_pairing_requires_ready_usb_data(void)
 #endif
 }
 
+#if CONFIG_ESP_IRIS_USB_CONSOLE_DATA_SWITCH
+static void append_console_request(uint8_t type, uint32_t id)
+{
+    esp_iris_wire_header_t h = {.channel = ESP_IRIS_CHANNEL_CONTROL,
+        .type = type, .session_id = 123, .sequence = id, .request_id = id};
+    size_t n;
+    assert(iris_console_frame_encode(incoming + incoming_size, sizeof(incoming) - incoming_size,
+                                     &h, NULL, 0, true, &n) == ESP_OK);
+    incoming_size += n;
+}
+
+static void test_console_switch(void)
+{
+    iris_runtime_t *rt = &g_iris;
+    rt->session_id = 123;
+    rt->hello_acked = true;
+    rt->transport.active_ops = &g_iris_usb_transport_ops;
+    rt->transport.active_state = &rt->transport.usb;
+    const size_t old_write = write_limit;
+    uint32_t id = 0;
+    for (unsigned repeat = 0; repeat < 100; ++repeat) {
+        incoming_offset = incoming_size = outgoing_size = 0;
+        append_console_request(ESP_IRIS_CONTROL_SWITCH_DATA, ++id);
+        read_limit = repeat % 2 ? incoming_size - 1 : sizeof(incoming);
+        append_control(ESP_IRIS_CONTROL_PING, ++id, NULL, 0);
+        write_limit = 0;
+        pump_link(rt);
+        assert(rt->tx_wire_length && (incoming_offset < incoming_size ||
+               rt->rx_pending_offset < rt->rx_pending_length));
+        assert(!pump_link(rt) && outgoing_size == 0);
+        write_limit = 3;
+        for (unsigned i = 0; i < 128; ++i) pump_link(rt);
+        assert(rt->cdc_mode == IRIS_CDC_BINARY && !rt->data_link);
+        assert(iris_link_claim(&g_iris_data, (uint8_t[16]){1}) == ESP_ERR_INVALID_STATE);
+        const uint8_t *boundary = memchr(outgoing + 2, '\n', outgoing_size - 2);
+        assert(boundary);
+        size_t split = (size_t)(boundary - outgoing) + 1;
+        iris_decoded_frame_t reply;
+        assert(iris_console_frame_decode(outgoing + 2, split - 2, false, &reply) == ESP_OK);
+        assert(reply.header.type == ESP_IRIS_CONTROL_SWITCH_DATA_ACK);
+        assert(iris_frame_decode_in_place(outgoing + split, outgoing_size - split - 1, &reply) == ESP_OK);
+        assert(reply.header.type == ESP_IRIS_CONTROL_PONG && reply.header.request_id == id);
+        incoming_offset = incoming_size = outgoing_size = 0;
+        if (repeat == 0) {
+            unsigned before_idle = disconnects;
+            now_us += IRIS_CDC_IDLE_US;
+            assert(!pump_link(rt) && disconnects == before_idle + 1);
+            now_us -= IRIS_CDC_IDLE_US;
+        }
+        file_busy = true;
+        append_control(ESP_IRIS_CONTROL_SWITCH_CONSOLE, ++id, NULL, 0);
+        for (unsigned i = 0; i < 64; ++i) pump_link(rt);
+        assert(iris_frame_decode_in_place(outgoing, outgoing_size - 1, &reply) == ESP_OK);
+        assert(reply.header.type == ESP_IRIS_CONTROL_ERROR && rt->cdc_mode == IRIS_CDC_BINARY);
+        file_busy = false;
+        incoming_offset = incoming_size = outgoing_size = 0;
+        append_control(ESP_IRIS_CONTROL_SWITCH_CONSOLE, ++id, NULL, 0);
+        append_console_request(ESP_IRIS_CONTROL_PING, ++id);
+        for (unsigned i = 0; i < 128; ++i) pump_link(rt);
+        assert(rt->cdc_mode == IRIS_CDC_CONSOLE && rt->session_id == 123);
+        boundary = memchr(outgoing, 0, outgoing_size);
+        assert(boundary);
+        split = (size_t)(boundary - outgoing) + 1;
+        assert(iris_frame_decode_in_place(outgoing, split - 1, &reply) == ESP_OK);
+        assert(reply.header.type == ESP_IRIS_CONTROL_SWITCH_CONSOLE_ACK);
+        assert(iris_console_frame_decode(outgoing + split + 2, outgoing_size - split - 2,
+                                         false, &reply) == ESP_OK);
+        assert(reply.header.type == ESP_IRIS_CONTROL_PONG && reply.header.request_id == id);
+    }
+    incoming_offset = incoming_size = outgoing_size = 0;
+    append_console_request(ESP_IRIS_CONTROL_SWITCH_DATA, ++id);
+    pump_link(rt);
+    unsigned before = disconnects;
+    now_us += IRIS_CDC_CONFIRM_US;
+    assert(!pump_link(rt) && disconnects == before + 1);
+    now_us -= IRIS_CDC_CONFIRM_US;
+    usb_current = false;
+    assert(!pump_link(rt) && disconnects == before + 2);
+    usb_current = true;
+    end_session(rt);
+    assert(!iris_binary_wire(rt));
+    incoming_offset = incoming_size = outgoing_size = 0;
+    read_limit = 256;
+    write_limit = old_write;
+    rt->transport.active_ops = NULL;
+    rt->transport.active_state = NULL;
+}
+#endif
+
 int main(void) {
+#if CONFIG_ESP_IRIS_USB_CONSOLE_DATA_SWITCH
+    test_console_switch();
+#endif
     test_pairing_requires_ready_usb_data();
     test_runtime_start_stop_preserves_state();
     test_rpc_lengths(); test_coalesced_frames();

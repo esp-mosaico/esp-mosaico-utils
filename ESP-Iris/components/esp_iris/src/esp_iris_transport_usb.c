@@ -522,6 +522,14 @@ static bool usb_io_snapshot(iris_runtime_t *runtime, iris_transport_state_t *sta
     return ready;
 }
 
+#if CONFIG_ESP_IRIS_USB_CONSOLE_DATA_SWITCH
+bool iris_usb_console_current(void)
+{
+    uint32_t generation;
+    return usb_io_snapshot(&g_iris, g_iris.transport.active_state, &generation);
+}
+#endif
+
 static int usb_read(iris_runtime_t *runtime, iris_transport_state_t *state,
                     uint8_t *buffer, size_t capacity)
 {

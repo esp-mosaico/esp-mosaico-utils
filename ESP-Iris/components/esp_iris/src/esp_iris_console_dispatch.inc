@@ -25,6 +25,9 @@ static void console_command(iris_runtime_t *runtime, size_t length)
         }
         return;
     }
+#if CONFIG_ESP_IRIS_USB_CONSOLE_DATA_SWITCH
+    if (cdc_confirming(runtime)) return;
+#endif
     const char *command = (const char *)runtime->rx_wire;
     if (strcmp(command, "iris hello") == 0) {
         (void)queue_hello(runtime);
@@ -60,6 +63,11 @@ static size_t feed_console(iris_runtime_t *runtime, const uint8_t *data, size_t 
                 console_reply(runtime, "iris: control record too long\r\n");
             } else {
                 console_command(runtime, runtime->rx_wire_length);
+#if CONFIG_ESP_IRIS_USB_CONSOLE_DATA_SWITCH
+                /* Console records can terminate in CRLF split across reads. */
+                if (runtime->cdc_mode == IRIS_CDC_CONFIRM_DATA)
+                    runtime->cdc_pending_lf = value == '\r';
+#endif
             }
             runtime->rx_wire_length = 0;
             runtime->rx_discarding = false;

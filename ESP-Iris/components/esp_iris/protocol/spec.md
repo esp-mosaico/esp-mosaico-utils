@@ -87,8 +87,10 @@ The acknowledgment is the final frame in the old encoding. After
 and receive an empty CONTROL PONG in binary encoding within 3 seconds. No
 other traffic may be sent until this confirmation succeeds. This PING/PONG
 confirms the encoding change without opening another session. On return,
-`SWITCH_CONSOLE_ACK` is the final binary frame; the device then resumes
-printable records. The endpoint returns to console after 15 seconds without
+`SWITCH_CONSOLE_ACK` is the final binary frame. The same empty PING/PONG
+confirmation must complete in printable encoding within 3 seconds before
+normal traffic resumes. Missing either confirmation invalidates the session.
+The endpoint returns to console after 15 seconds without
 valid binary traffic, DTR close, USB detach, suspend or reset; each such event
 invalidates the switched session. Switching is rejected as BUSY while any
 active transfer or competing data session exists. There is no takeover.

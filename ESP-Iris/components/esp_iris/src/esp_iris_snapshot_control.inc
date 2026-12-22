@@ -66,7 +66,7 @@ static bool handle_snapshot(iris_runtime_t *runtime,
         if (maximum > CONFIG_ESP_IRIS_MEDIA_LATEST_BYTES) {
             maximum = CONFIG_ESP_IRIS_MEDIA_LATEST_BYTES;
         }
-        if (!runtime->data_link && maximum > IRIS_SNAPSHOT_CONTROL_CHUNK_BYTES)
+        if (!iris_binary_wire(runtime) && maximum > IRIS_SNAPSHOT_CONTROL_CHUNK_BYTES)
             maximum = IRIS_SNAPSHOT_CONTROL_CHUNK_BYTES;
         if (maximum > ESP_IRIS_MAX_PAYLOAD_SIZE - 12U)
             maximum = ESP_IRIS_MAX_PAYLOAD_SIZE - 12U;
