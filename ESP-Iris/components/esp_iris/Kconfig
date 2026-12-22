@@ -206,6 +206,14 @@ config ESP_IRIS_DATA_LINK
         USB exposes CDC interface 1 for data; TCP uses a separate port.
         UART and USB Serial/JTAG provide the printable control link only.
 
+config ESP_IRIS_TRANSPORT_WEBUSB
+    bool "WebUSB data interface"
+    depends on ESP_IRIS_TRANSPORT_USB && ESP_IRIS_DATA_LINK && IDF_TARGET_ESP32S31
+    default n
+    help
+        Add a vendor-specific interface alongside the two CDC functions.
+        Set TINYUSB_VENDOR_COUNT to 1 and enable both vendor FIFOs.
+
 config ESP_IRIS_TCP_DATA_PORT
     int "TCP data port"
     depends on ESP_IRIS_TRANSPORT_TCP

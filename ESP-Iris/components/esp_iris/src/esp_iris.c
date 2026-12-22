@@ -205,6 +205,10 @@ static void handle_control(iris_runtime_t *runtime,
                     runtime, IRIS_SESSION_EVENT_AUTHENTICATED)) {
                 schedule_session_events(runtime);
                 iris_transport_commit(runtime);
+#if CONFIG_ESP_IRIS_TRANSPORT_WEBUSB
+                if (runtime->transport.active_ops == &g_iris_webusb_transport_ops)
+                    iris_log_webusb_follow(true);
+#endif
             }
         }
         break;
@@ -255,7 +259,7 @@ static void handle_control(iris_runtime_t *runtime,
             if (header->payload_size != 0) {
                 err = ESP_ERR_INVALID_SIZE;
             } else if (runtime->data_link &&
-                       iris_runtime_transport_kind(runtime) == ESP_IRIS_TRANSPORT_KIND_USB) {
+                       iris_transport_allows_pairing(runtime)) {
                 char token[65] = {0};
                 err = esp_iris_pairing_token_get(token);
                 if (err == ESP_OK) {
@@ -389,6 +393,10 @@ static void handle_frame(iris_runtime_t *runtime,
         runtime->rx_sequence[channel] = frame->header.sequence;
         runtime->rx_sequence_seen[channel] = true;
     }
+#if CONFIG_ESP_IRIS_TRANSPORT_WEBUSB
+    if (runtime->transport.active_ops == &g_iris_webusb_transport_ops)
+        runtime->transport.webusb_last_rx_us = (int64_t)received_us;
+#endif
     if (frame->header.channel == ESP_IRIS_CHANNEL_CONTROL &&
         (frame->header.type == ESP_IRIS_CONTROL_HELLO_ACK ||
          frame->header.type == ESP_IRIS_CONTROL_PING ||
@@ -501,6 +509,9 @@ static void end_session(iris_runtime_t *runtime)
      * valid HELLO_ACK. Do not let a handshake timeout cancel product jobs or
      * tear down media/file state that no client was allowed to create. */
     if (runtime->hello_acked) {
+#if CONFIG_ESP_IRIS_TRANSPORT_WEBUSB
+        if (runtime->data_link) iris_log_webusb_follow(false);
+#endif
         iris_services_session_end(runtime);
     }
     (void)transition_session(runtime, IRIS_SESSION_EVENT_LINK_DOWN);
@@ -639,6 +650,10 @@ static bool pump_link(iris_runtime_t *runtime)
             /* A service event or media chunk now owns TX. */
         } else if (runtime->hello_acked || !runtime->data_link) {
             if (!runtime->data_link) queue_next_log(runtime);
+#if CONFIG_ESP_IRIS_TRANSPORT_WEBUSB
+            else if (runtime->transport.active_ops == &g_iris_webusb_transport_ops)
+                queue_next_log(runtime);
+#endif
         }
     }
 

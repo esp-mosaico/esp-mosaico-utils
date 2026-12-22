@@ -9,6 +9,9 @@
 static const iris_transport_ops_t *const s_transports[] = {
 #if CONFIG_ESP_IRIS_TRANSPORT_USB
     &g_iris_usb_transport_ops,
+#if CONFIG_ESP_IRIS_TRANSPORT_WEBUSB
+    &g_iris_webusb_transport_ops,
+#endif
 #endif
 #if CONFIG_ESP_IRIS_TRANSPORT_TCP
     &g_iris_tcp_transport_ops,
@@ -25,9 +28,12 @@ static const iris_transport_ops_t *const s_transports[] = {
     (sizeof(s_transports) / sizeof(s_transports[0]))
 
 static iris_transport_state_t *state_for(iris_runtime_t *runtime,
-                                         esp_iris_transport_kind_t kind)
+                                         const iris_transport_ops_t *ops)
 {
-    switch (kind) {
+#if CONFIG_ESP_IRIS_TRANSPORT_WEBUSB
+    if (ops == &g_iris_webusb_transport_ops) return &runtime->transport.webusb;
+#endif
+    switch (ops->kind) {
     case ESP_IRIS_TRANSPORT_KIND_USB:
         return &runtime->transport.usb;
     case ESP_IRIS_TRANSPORT_KIND_TCP:
@@ -44,6 +50,9 @@ static iris_transport_state_t *state_for(iris_runtime_t *runtime,
 static bool supports_runtime(const iris_runtime_t *runtime,
                              const iris_transport_ops_t *ops)
 {
+#if CONFIG_ESP_IRIS_TRANSPORT_WEBUSB
+    if (ops == &g_iris_webusb_transport_ops) return runtime->data_link;
+#endif
     return !runtime->data_link || ops->kind == ESP_IRIS_TRANSPORT_KIND_USB ||
            ops->kind == ESP_IRIS_TRANSPORT_KIND_TCP;
 }
@@ -65,7 +74,7 @@ static void stop_losers(iris_runtime_t *runtime)
             continue;
         }
         if (!supports_runtime(runtime, ops)) continue;
-        iris_transport_state_t *state = state_for(runtime, ops->kind);
+        iris_transport_state_t *state = state_for(runtime, ops);
         if (state != NULL && state->driver_started) {
             ops->stop(runtime, state);
         }
@@ -77,7 +86,7 @@ static void start_missing(iris_runtime_t *runtime)
     for (size_t i = 0; i < IRIS_TRANSPORT_COUNT; ++i) {
         const iris_transport_ops_t *ops = s_transports[i];
         if (!supports_runtime(runtime, ops)) continue;
-        iris_transport_state_t *state = state_for(runtime, ops->kind);
+        iris_transport_state_t *state = state_for(runtime, ops);
         if (state != NULL && !state->driver_started) {
             (void)ops->start(runtime, state);
         }
@@ -100,14 +109,14 @@ esp_err_t iris_transport_start(iris_runtime_t *runtime)
     for (size_t i = 0; i < IRIS_TRANSPORT_COUNT; ++i) {
         const iris_transport_ops_t *ops = s_transports[i];
         if (!supports_runtime(runtime, ops)) continue;
-        iris_transport_state_t *state = state_for(runtime, ops->kind);
+        iris_transport_state_t *state = state_for(runtime, ops);
         esp_err_t err = ops->start(runtime, state);
         if (err != ESP_OK) {
             for (size_t started = 0; started < i; ++started) {
                 const iris_transport_ops_t *started_ops =
                     s_transports[started];
                 iris_transport_state_t *started_state =
-                    state_for(runtime, started_ops->kind);
+                    state_for(runtime, started_ops);
                 if (supports_runtime(runtime, started_ops) && started_state->driver_started)
                     started_ops->stop(runtime, started_state);
             }
@@ -125,7 +134,7 @@ void iris_transport_stop(iris_runtime_t *runtime)
     for (size_t i = 0; i < IRIS_TRANSPORT_COUNT; ++i) {
         const iris_transport_ops_t *ops = s_transports[i];
         if (!supports_runtime(runtime, ops)) continue;
-        iris_transport_state_t *state = state_for(runtime, ops->kind);
+        iris_transport_state_t *state = state_for(runtime, ops);
         if (state != NULL && state->driver_started) {
             ops->stop(runtime, state);
         }
@@ -179,7 +188,7 @@ iris_link_event_t iris_transport_poll(iris_runtime_t *runtime)
             continue;
         }
         if (!supports_runtime(runtime, ops)) continue;
-        iris_transport_state_t *state = state_for(runtime, ops->kind);
+        iris_transport_state_t *state = state_for(runtime, ops);
         if (state == NULL || !state->driver_started) {
             continue;
         }

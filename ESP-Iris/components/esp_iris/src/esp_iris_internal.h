@@ -59,13 +59,17 @@ typedef struct {
 
 typedef struct {
     iris_transport_state_t usb;
+#if CONFIG_ESP_IRIS_TRANSPORT_WEBUSB
+    iris_transport_state_t webusb;
+    int64_t webusb_last_rx_us;
+#endif
     iris_transport_state_t tcp;
     iris_transport_state_t usb_serial_jtag;
     iris_transport_state_t uart;
     const iris_transport_ops_t *active_ops;
     iris_transport_state_t *active_state;
     int64_t claim_deadline_us;
-    int64_t retry_after_us[5];
+    int64_t retry_after_us[ESP_IRIS_TRANSPORT_KIND_UART + 1];
     uint8_t scan_start;
     bool committed;
 } iris_transport_manager_t;
@@ -325,8 +329,25 @@ void iris_transport_disconnect(iris_runtime_t *runtime);
 esp_err_t iris_usb_device_acquire(iris_runtime_t *runtime);
 void iris_usb_device_release(void);
 extern const iris_transport_ops_t g_iris_usb_transport_ops;
+#if CONFIG_ESP_IRIS_TRANSPORT_WEBUSB
+#define IRIS_WEBUSB_INTERFACE 4
+extern const iris_transport_ops_t g_iris_webusb_transport_ops;
+void iris_webusb_bus_reset(void);
+void iris_log_webusb_follow(bool enabled);
+#endif
 void iris_usb_console_wait(void);
 #endif
+
+static inline bool iris_transport_allows_pairing(const iris_runtime_t *runtime)
+{
+    /* Browser access to the vendor function must not expose the TCP secret. */
+#if CONFIG_ESP_IRIS_TRANSPORT_USB
+    return runtime->transport.active_ops == &g_iris_usb_transport_ops;
+#else
+    (void)runtime;
+    return false;
+#endif
+}
 #if CONFIG_ESP_IRIS_TRANSPORT_TCP
 extern const iris_transport_ops_t g_iris_tcp_transport_ops;
 #endif

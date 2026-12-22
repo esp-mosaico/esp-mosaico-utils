@@ -93,6 +93,9 @@ static void usb_invalidate_locked(unsigned itf)
 static void usb_shutdown(void)
 {
     if (atomic_exchange(&s_shutting_down, true)) return;
+#if CONFIG_ESP_IRIS_TRANSPORT_WEBUSB
+    iris_webusb_bus_reset();
+#endif
     dcd_int_disable(IRIS_USB_RHPORT);
     usb_utmi_ll_reset_register();
     usb_utmi_ll_enable_bus_clock(false);
@@ -123,25 +126,43 @@ static const char s_langid[] = {0x09, 0x04};
 static const char *s_strings[] = {
     s_langid, CONFIG_ESP_IRIS_USB_MANUFACTURER, CONFIG_ESP_IRIS_USB_PRODUCT,
     s_serial, "ESP-Iris 0.2 console", "ESP-Iris 0.2 data",
+#if CONFIG_ESP_IRIS_TRANSPORT_WEBUSB
+    "ESP-Iris 0.2 WebUSB",
+#endif
 };
+
+#if CONFIG_ESP_IRIS_TRANSPORT_WEBUSB
+#define IRIS_USB_VERSION 0x0210
+#define IRIS_USB_REVISION 0x0201
+#define IRIS_VENDOR_COUNT 1
+#define IRIS_VENDOR_BYTES TUD_VENDOR_DESC_LEN
+#else
+#define IRIS_USB_VERSION 0x0200
+#define IRIS_USB_REVISION 0x0200
+#define IRIS_VENDOR_COUNT 0
+#define IRIS_VENDOR_BYTES 0
+#endif
 
 static const tusb_desc_device_t s_device = {
     .bLength = sizeof(tusb_desc_device_t), .bDescriptorType = TUSB_DESC_DEVICE,
-    .bcdUSB = 0x0200, .bDeviceClass = TUSB_CLASS_MISC,
+    .bcdUSB = IRIS_USB_VERSION, .bDeviceClass = TUSB_CLASS_MISC,
     .bDeviceSubClass = MISC_SUBCLASS_COMMON, .bDeviceProtocol = MISC_PROTOCOL_IAD,
     .bMaxPacketSize0 = CFG_TUD_ENDPOINT0_SIZE,
     .idVendor = CONFIG_ESP_IRIS_USB_VID, .idProduct = CONFIG_ESP_IRIS_USB_PID,
-    .bcdDevice = 0x0200, .iManufacturer = 1, .iProduct = 2, .iSerialNumber = 3,
+    .bcdDevice = IRIS_USB_REVISION, .iManufacturer = 1, .iProduct = 2, .iSerialNumber = 3,
     .bNumConfigurations = 1,
 };
-#define IRIS_USB_CONFIG_BYTES (TUD_CONFIG_DESC_LEN + IRIS_USB_CDC_COUNT * TUD_CDC_DESC_LEN)
-#define IRIS_USB_CONFIG_HEAD TUD_CONFIG_DESCRIPTOR(1, IRIS_USB_CDC_COUNT * 2, 0, \
+#define IRIS_USB_CONFIG_BYTES (TUD_CONFIG_DESC_LEN + IRIS_USB_CDC_COUNT * TUD_CDC_DESC_LEN + IRIS_VENDOR_BYTES)
+#define IRIS_USB_CONFIG_HEAD TUD_CONFIG_DESCRIPTOR(1, IRIS_USB_CDC_COUNT * 2 + IRIS_VENDOR_COUNT, 0, \
     IRIS_USB_CONFIG_BYTES, 0, 100)
 static const uint8_t s_fs_config[] = {
     IRIS_USB_CONFIG_HEAD,
     TUD_CDC_DESCRIPTOR(0, 4, 0x81, 8, 0x02, 0x82, 64),
 #if CONFIG_ESP_IRIS_DATA_LINK
     TUD_CDC_DESCRIPTOR(2, 5, 0x83, 8, 0x04, 0x84, 64),
+#endif
+#if CONFIG_ESP_IRIS_TRANSPORT_WEBUSB
+    TUD_VENDOR_DESCRIPTOR(IRIS_WEBUSB_INTERFACE, 6, 0x05, 0x85, 64),
 #endif
 };
 #if TUD_OPT_HIGH_SPEED
@@ -151,7 +172,17 @@ static const uint8_t s_hs_config[] = {
 #if CONFIG_ESP_IRIS_DATA_LINK
     TUD_CDC_DESCRIPTOR(2, 5, 0x83, 8, 0x04, 0x84, 512),
 #endif
+#if CONFIG_ESP_IRIS_TRANSPORT_WEBUSB
+    TUD_VENDOR_DESCRIPTOR(IRIS_WEBUSB_INTERFACE, 6, 0x05, 0x85, 512),
+#endif
 };
+#endif
+
+#if CONFIG_ESP_IRIS_TRANSPORT_WEBUSB
+_Static_assert(sizeof(s_fs_config) == IRIS_USB_CONFIG_BYTES, "Invalid WebUSB FS layout");
+#if TUD_OPT_HIGH_SPEED
+_Static_assert(sizeof(s_hs_config) == IRIS_USB_CONFIG_BYTES, "Invalid WebUSB HS layout");
+#endif
 #endif
 
 static unsigned interface_for(const iris_runtime_t *runtime)
@@ -259,6 +290,9 @@ static void usb_device_event_callback(tinyusb_event_t *event, void *arg)
      * board cannot detect physical DETACHED (no VBUS input). */
     const bool invalidate = (attached && s_configured) || detached ||
         (suspended && !s_suspended);
+#if CONFIG_ESP_IRIS_TRANSPORT_WEBUSB
+    if (invalidate) iris_webusb_bus_reset();
+#endif
     if (attached || detached) { s_configured = attached; s_suspended = false; }
     else s_suspended = suspended;
     for (unsigned i = 0; i < IRIS_USB_CDC_COUNT; ++i) {
