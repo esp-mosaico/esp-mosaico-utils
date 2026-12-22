@@ -325,6 +325,8 @@ int main(void)
         assert(flush_calls == before); /* Do not flush after queueing crossed shutdown. */
         return 0;
     }
+    iris_usb_device_release(); /* A redundant release cannot wrap the count. */
+    assert(!s_users && !uninstalls);
     fail_install = true;
     assert(usb_start(&control, &c) == ESP_FAIL);
     assert(!registrations && !shutdown_handler && !c.driver_started);
@@ -367,6 +369,10 @@ int main(void)
     assert(usb_write(&control, &c, &byte, 1) == -ENOTCONN);
     assert(usb_poll(&control, &c) == IRIS_LINK_EVENT_NONE && io_calls == 0);
     shutdown_handler(); /* Idempotent; do not touch the stopped controller. */
+    const unsigned users_before = s_users, uninstalls_before = uninstalls;
+    assert(users_before > 0);
+    iris_usb_device_release(); /* Another transport may stop after shutdown. */
+    assert(s_users == users_before && uninstalls == uninstalls_before);
     usb_stop(&control, &c); /* No queue teardown against unclocked hardware. */
     assert(stop_step == 3);
     return 0;

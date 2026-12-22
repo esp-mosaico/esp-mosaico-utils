@@ -179,6 +179,8 @@ static const uint8_t s_hs_config[] = {
 #endif
 
 #if CONFIG_ESP_IRIS_TRANSPORT_WEBUSB
+_Static_assert(IRIS_USB_CDC_COUNT * 2 == IRIS_WEBUSB_INTERFACE,
+               "WebUSB must follow the CDC interface pairs");
 _Static_assert(sizeof(s_fs_config) == IRIS_USB_CONFIG_BYTES, "Invalid WebUSB FS layout");
 #if TUD_OPT_HIGH_SPEED
 _Static_assert(sizeof(s_hs_config) == IRIS_USB_CONFIG_BYTES, "Invalid WebUSB HS layout");
@@ -368,6 +370,7 @@ esp_err_t iris_usb_device_acquire(iris_runtime_t *runtime)
 
 void iris_usb_device_release(void)
 {
+    if (atomic_load(&s_shutting_down) || s_users == 0) return;
     if (--s_users == 0) usb_driver_uninstall();
 }
 
