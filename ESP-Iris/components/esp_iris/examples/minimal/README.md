@@ -18,6 +18,23 @@ behavior.
 | USB Serial/JTAG | `sdkconfig.usj.defaults` | Standard text console with Iris commands; JTAG remains available, no data link |
 | Multi transport | `sdkconfig.multi.defaults` | ESP32-S31; control and data links negotiate independently and bind to the same owner/device/boot |
 
+## WebUSB on S31
+
+Build the USB profile with the [WebUSB](../../docs/webusb.md) overlay
+using a fresh configuration. From this directory run
+
+```bash
+idf.py -B build-webusb -D IDF_TARGET=esp32s31 -D SDKCONFIG=build-webusb/sdkconfig \
+  -D 'SDKCONFIG_DEFAULTS=sdkconfig.usb.defaults;sdkconfig.webusb.defaults' build
+```
+
+For a raw loopback fixture use a separate build and sdkconfig, appending
+`;./sdkconfig.echo.defaults` to the defaults list. In this test build
+the vendor endpoints echo bytes without OPEN, STATUS or the Iris handshake.
+Read concurrently with writes larger than the FIFO. Both CDC functions
+remain available. Use a dedicated test board with a compatible partition
+layout for this example.
+
 ## Build
 
 ### From the Component Registry
