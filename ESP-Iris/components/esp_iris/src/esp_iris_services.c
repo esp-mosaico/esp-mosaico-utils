@@ -1111,7 +1111,7 @@ uint64_t iris_services_capabilities(const iris_runtime_t *runtime)
         result |= ESP_IRIS_CAP_AUTH;
     }
 #if CONFIG_ESP_IRIS_DATA_LINK && CONFIG_ESP_IRIS_TRANSPORT_USB
-    if (iris_runtime_transport_kind(runtime) == ESP_IRIS_TRANSPORT_KIND_USB) {
+    if (iris_transport_allows_pairing(runtime)) {
         result |= ESP_IRIS_CAP_USB_PAIRING;
     }
 #endif

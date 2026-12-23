@@ -1,0 +1,8 @@
+CONFIG_IDF_TARGET="esp32p4"
+
+# CDC0 carries text/control and CDC1 carries binary data on the USB 2.0 HS OTG
+# port. Keep board-default UART console and Flash settings.
+CONFIG_ESP_IRIS_TRANSPORT_USB=y
+CONFIG_TINYUSB_CDC_COUNT=2
+
+CONFIG_ESP_IRIS_FIRMWARE_ROLE=1

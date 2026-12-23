@@ -8,7 +8,8 @@ import pytest
 
 
 @pytest.mark.skipif(sys.platform != "linux", reason="The VFS harness uses GNU fopencookie")
-def test_startup_capture_and_overflow(tmp_path):
+@pytest.mark.parametrize("webusb", [0, 1])
+def test_startup_capture_and_overflow(tmp_path, webusb):
     tests = Path(__file__).resolve().parent
     sources = tests.parents[1] / "src"
     for name in ("esp_iris_log.c", "esp_iris_startup.c"):
@@ -21,7 +22,7 @@ def test_startup_capture_and_overflow(tmp_path):
         (tmp_path / name).write_text(source)
     output = tmp_path / "startup-logs"
     build = subprocess.run([
-        "cc", "-std=c11", "-D_GNU_SOURCE", "-Wall", "-Wextra", "-Werror",
+        "cc", "-std=c11", "-D_GNU_SOURCE", f"-DCONFIG_ESP_IRIS_TRANSPORT_WEBUSB={webusb}", "-Wall", "-Wextra", "-Werror",
         "-Wno-unused-parameter", "-I" + str(tmp_path),
         "-I" + str(tests / "log_host"), str(tests / "log_host/main.c"),
         "-o", str(output),

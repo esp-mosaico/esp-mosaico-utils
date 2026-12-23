@@ -223,6 +223,22 @@ static void drop_oldest_history(void)
     g_iris_log_storage.retained_bytes -= (uint32_t)record_size;
 }
 
+#if CONFIG_ESP_IRIS_TRANSPORT_WEBUSB
+/* Both readers share the same retained bytes and the console producer lock.
+ * Follow only live records from the current authenticated WebUSB session. */
+static bool s_webusb_follow;
+
+void iris_log_webusb_follow(bool enabled)
+{
+    taskENTER_CRITICAL(&g_iris.log_lock);
+    g_iris_data.log_tail = g_iris_log_storage.write_offset;
+    g_iris_data.log_used = 0;
+    g_iris_data.log_dropped_bytes = 0;
+    s_webusb_follow = enabled;
+    taskEXIT_CRITICAL(&g_iris.log_lock);
+}
+#endif
+
 static void ring_write_record(iris_runtime_t *runtime,
                               const uint8_t *header,
                               const uint8_t *data, size_t length)
@@ -233,6 +249,13 @@ static void ring_write_record(iris_runtime_t *runtime,
         drop_oldest_history();
     }
 
+#if CONFIG_ESP_IRIS_TRANSPORT_WEBUSB
+    if (s_webusb_follow) {
+        while (ring_capacity() - g_iris_data.log_used < record_size)
+            drop_oldest(&g_iris_data);
+        g_iris_data.log_used += record_size;
+    }
+#endif
     ring_copy_in(header, IRIS_LOG_RECORD_HEADER_SIZE);
     ring_copy_in(data, length);
     runtime->log_used += record_size;
@@ -431,7 +454,7 @@ bool iris_log_pop(iris_runtime_t *runtime, size_t payload_budget,
     }
 
     bool available = false;
-    taskENTER_CRITICAL(&runtime->log_lock);
+    taskENTER_CRITICAL(&g_iris.log_lock);
     uint8_t header[IRIS_LOG_RECORD_HEADER_SIZE];
     if (runtime->log_used >= sizeof(header)) {
         ring_peek(runtime, header, sizeof(header));
@@ -451,6 +474,6 @@ bool iris_log_pop(iris_runtime_t *runtime, size_t payload_budget,
             available = true;
         }
     }
-    taskEXIT_CRITICAL(&runtime->log_lock);
+    taskEXIT_CRITICAL(&g_iris.log_lock);
     return available;
 }

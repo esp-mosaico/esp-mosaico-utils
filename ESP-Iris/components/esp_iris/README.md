@@ -65,7 +65,7 @@ Component config > ESP-Iris device link > Device transports
 | --- | --- |
 | UART | Native console, reset, RPC, jobs, logs, and bounded snapshots |
 | USB Serial/JTAG | Native console/reset/JTAG with the same control services |
-| Application USB | CDC0 text/control plus CDC1 binary data on ESP32-S31 |
+| Application USB | CDC0 text/control, CDC1 binary data and optional [WebUSB](docs/webusb.md) on ESP32-S31 and ESP32-P4 USB HS |
 | TCP | Application-owned network with separate control and data ports |
 
 Applications with an existing ESP-IDF REPL can enable

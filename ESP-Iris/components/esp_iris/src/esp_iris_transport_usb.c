@@ -4,6 +4,9 @@
 #include "esp_log.h"
 #include "esp_system.h"
 #include "hal/usb_utmi_ll.h"
+#if CONFIG_IDF_TARGET_ESP32P4
+#include "esp_private/periph_ctrl.h"
+#endif
 #include "device/dcd.h"
 #include "tinyusb.h"
 #include "tinyusb_cdc_acm.h"
@@ -68,7 +71,11 @@ static atomic_bool s_shutting_down;
 static atomic_bool s_console_host_seen;
 static atomic_uint s_console_activity_tick;
 #define IRIS_USB_CONSOLE_SETTLE_MS 50U
+#if CONFIG_IDF_TARGET_ESP32P4
+#define IRIS_USB_RHPORT TINYUSB_PORT_HIGH_SPEED_0
+#else
 #define IRIS_USB_RHPORT 0U /* ESP32-S31's single DWC controller. */
+#endif
 
 /* Callback publication and protocol-worker snapshots share this lock. Never
  * call TinyUSB I/O under it: the stack has its own FIFO locks. Runtime pointers
@@ -85,17 +92,27 @@ static void usb_invalidate_locked(unsigned itf)
     ++s_link[itf].generation;
 }
 
-/* S31's pinned SDK resets CPUs without resetting the HS USB DMA engine.
- * Its old RX/SETUP addresses may be code in the next application. Shutdown
+/* The HS USB DMA engine may retain RX/SETUP addresses across CPU reset;
+ * those addresses may be code in the next application. Shutdown
  * can run on the Iris worker itself, so do not wait for that worker or free
  * TinyUSB queues here. Quiesce hardware without waiting for the protocol worker;
  * the imminent CPU reset ends the remaining task/resource lifetimes. */
 static void usb_shutdown(void)
 {
     if (atomic_exchange(&s_shutting_down, true)) return;
+#if CONFIG_ESP_IRIS_TRANSPORT_WEBUSB
+    iris_webusb_bus_reset();
+#endif
     dcd_int_disable(IRIS_USB_RHPORT);
+#if CONFIG_IDF_TARGET_ESP32P4
+    PERIPH_RCC_ATOMIC() {
+        usb_utmi_ll_reset_register();
+        usb_utmi_ll_enable_bus_clock(false);
+    }
+#else
     usb_utmi_ll_reset_register();
     usb_utmi_ll_enable_bus_clock(false);
+#endif
 #if CONFIG_ESP_IRIS_USB_AUTO_DOWNLOAD
     /* Set the boot condition only after the old DMA engine is quiescent. */
     if (atomic_load(&s_download_requested))
@@ -123,25 +140,56 @@ static const char s_langid[] = {0x09, 0x04};
 static const char *s_strings[] = {
     s_langid, CONFIG_ESP_IRIS_USB_MANUFACTURER, CONFIG_ESP_IRIS_USB_PRODUCT,
     s_serial, "ESP-Iris 0.2 console", "ESP-Iris 0.2 data",
+#if CONFIG_ESP_IRIS_TRANSPORT_WEBUSB
+    "ESP-Iris 0.2 WebUSB",
+#endif
 };
+
+#if CONFIG_ESP_IRIS_TRANSPORT_WEBUSB
+#define IRIS_USB_VERSION 0x0210
+#define IRIS_USB_REVISION 0x0201
+#define IRIS_VENDOR_COUNT 1
+#define IRIS_VENDOR_BYTES TUD_VENDOR_DESC_LEN
+#else
+#define IRIS_USB_VERSION 0x0200
+#define IRIS_USB_REVISION 0x0200
+#define IRIS_VENDOR_COUNT 0
+#define IRIS_VENDOR_BYTES 0
+#endif
 
 static const tusb_desc_device_t s_device = {
     .bLength = sizeof(tusb_desc_device_t), .bDescriptorType = TUSB_DESC_DEVICE,
-    .bcdUSB = 0x0200, .bDeviceClass = TUSB_CLASS_MISC,
+    .bcdUSB = IRIS_USB_VERSION, .bDeviceClass = TUSB_CLASS_MISC,
     .bDeviceSubClass = MISC_SUBCLASS_COMMON, .bDeviceProtocol = MISC_PROTOCOL_IAD,
     .bMaxPacketSize0 = CFG_TUD_ENDPOINT0_SIZE,
     .idVendor = CONFIG_ESP_IRIS_USB_VID, .idProduct = CONFIG_ESP_IRIS_USB_PID,
-    .bcdDevice = 0x0200, .iManufacturer = 1, .iProduct = 2, .iSerialNumber = 3,
+    .bcdDevice = IRIS_USB_REVISION, .iManufacturer = 1, .iProduct = 2, .iSerialNumber = 3,
     .bNumConfigurations = 1,
 };
-#define IRIS_USB_CONFIG_BYTES (TUD_CONFIG_DESC_LEN + IRIS_USB_CDC_COUNT * TUD_CDC_DESC_LEN)
-#define IRIS_USB_CONFIG_HEAD TUD_CONFIG_DESCRIPTOR(1, IRIS_USB_CDC_COUNT * 2, 0, \
+#if TUD_OPT_HIGH_SPEED
+static const tusb_desc_device_qualifier_t s_qualifier = {
+    .bLength = sizeof(tusb_desc_device_qualifier_t),
+    .bDescriptorType = TUSB_DESC_DEVICE_QUALIFIER,
+    .bcdUSB = IRIS_USB_VERSION,
+    .bDeviceClass = TUSB_CLASS_MISC,
+    .bDeviceSubClass = MISC_SUBCLASS_COMMON,
+    .bDeviceProtocol = MISC_PROTOCOL_IAD,
+    .bMaxPacketSize0 = CFG_TUD_ENDPOINT0_SIZE,
+    .bNumConfigurations = 1,
+    .bReserved = 0,
+};
+#endif
+#define IRIS_USB_CONFIG_BYTES (TUD_CONFIG_DESC_LEN + IRIS_USB_CDC_COUNT * TUD_CDC_DESC_LEN + IRIS_VENDOR_BYTES)
+#define IRIS_USB_CONFIG_HEAD TUD_CONFIG_DESCRIPTOR(1, IRIS_USB_CDC_COUNT * 2 + IRIS_VENDOR_COUNT, 0, \
     IRIS_USB_CONFIG_BYTES, 0, 100)
 static const uint8_t s_fs_config[] = {
     IRIS_USB_CONFIG_HEAD,
     TUD_CDC_DESCRIPTOR(0, 4, 0x81, 8, 0x02, 0x82, 64),
 #if CONFIG_ESP_IRIS_DATA_LINK
     TUD_CDC_DESCRIPTOR(2, 5, 0x83, 8, 0x04, 0x84, 64),
+#endif
+#if CONFIG_ESP_IRIS_TRANSPORT_WEBUSB
+    TUD_VENDOR_DESCRIPTOR(IRIS_WEBUSB_INTERFACE, 6, 0x05, 0x85, 64),
 #endif
 };
 #if TUD_OPT_HIGH_SPEED
@@ -151,7 +199,19 @@ static const uint8_t s_hs_config[] = {
 #if CONFIG_ESP_IRIS_DATA_LINK
     TUD_CDC_DESCRIPTOR(2, 5, 0x83, 8, 0x04, 0x84, 512),
 #endif
+#if CONFIG_ESP_IRIS_TRANSPORT_WEBUSB
+    TUD_VENDOR_DESCRIPTOR(IRIS_WEBUSB_INTERFACE, 6, 0x05, 0x85, 512),
+#endif
 };
+#endif
+
+#if CONFIG_ESP_IRIS_TRANSPORT_WEBUSB
+_Static_assert(IRIS_USB_CDC_COUNT * 2 == IRIS_WEBUSB_INTERFACE,
+               "WebUSB must follow the CDC interface pairs");
+_Static_assert(sizeof(s_fs_config) == IRIS_USB_CONFIG_BYTES, "Invalid WebUSB FS layout");
+#if TUD_OPT_HIGH_SPEED
+_Static_assert(sizeof(s_hs_config) == IRIS_USB_CONFIG_BYTES, "Invalid WebUSB HS layout");
+#endif
 #endif
 
 static unsigned interface_for(const iris_runtime_t *runtime)
@@ -259,6 +319,9 @@ static void usb_device_event_callback(tinyusb_event_t *event, void *arg)
      * board cannot detect physical DETACHED (no VBUS input). */
     const bool invalidate = (attached && s_configured) || detached ||
         (suspended && !s_suspended);
+#if CONFIG_ESP_IRIS_TRANSPORT_WEBUSB
+    if (invalidate) iris_webusb_bus_reset();
+#endif
     if (attached || detached) { s_configured = attached; s_suspended = false; }
     else s_suspended = suspended;
     for (unsigned i = 0; i < IRIS_USB_CDC_COUNT; ++i) {
@@ -271,14 +334,10 @@ static void usb_device_event_callback(tinyusb_event_t *event, void *arg)
     taskEXIT_CRITICAL(&s_link_lock);
 }
 
-static esp_err_t usb_start(iris_runtime_t *runtime, iris_transport_state_t *state)
+/* The protocol worker alone acquires and releases the shared USB stack.
+ * A transport may lose arbitration while another interface is still live. */
+esp_err_t iris_usb_device_acquire(iris_runtime_t *runtime)
 {
-    if (runtime == NULL || state == NULL) return ESP_ERR_INVALID_ARG;
-    if (state->driver_started) return ESP_OK;
-    const unsigned itf = interface_for(runtime);
-    if (itf >= IRIS_USB_CDC_COUNT) return ESP_ERR_NOT_SUPPORTED;
-    if (s_state[itf] != NULL) return ESP_ERR_INVALID_STATE;
-    if (itf == 0) atomic_store(&s_console_host_seen, false);
     if (s_users == 0) {
         static const char hex[] = "0123456789abcdef";
         for (size_t i = 0; i < sizeof(runtime->hardware_mac); ++i) {
@@ -287,12 +346,14 @@ static esp_err_t usb_start(iris_runtime_t *runtime, iris_transport_state_t *stat
         }
         s_serial[sizeof(s_serial) - 1] = '\0';
         tinyusb_config_t config = TINYUSB_DEFAULT_CONFIG(usb_device_event_callback, NULL);
+        config.port = IRIS_USB_RHPORT;
         config.task.size = CONFIG_ESP_IRIS_USB_TASK_STACK_SIZE;
         config.descriptor.device = &s_device;
         config.descriptor.string = s_strings;
         config.descriptor.string_count = sizeof(s_strings) / sizeof(s_strings[0]);
         config.descriptor.full_speed_config = s_fs_config;
 #if TUD_OPT_HIGH_SPEED
+        config.descriptor.qualifier = &s_qualifier;
         config.descriptor.high_speed_config = s_hs_config;
 #endif
         taskENTER_CRITICAL(&s_link_lock);
@@ -332,6 +393,26 @@ static esp_err_t usb_start(iris_runtime_t *runtime, iris_transport_state_t *stat
         }
 #endif
     }
+    ++s_users;
+    return ESP_OK;
+}
+
+void iris_usb_device_release(void)
+{
+    if (atomic_load(&s_shutting_down) || s_users == 0) return;
+    if (--s_users == 0) usb_driver_uninstall();
+}
+
+static esp_err_t usb_start(iris_runtime_t *runtime, iris_transport_state_t *state)
+{
+    if (runtime == NULL || state == NULL) return ESP_ERR_INVALID_ARG;
+    if (state->driver_started) return ESP_OK;
+    const unsigned itf = interface_for(runtime);
+    if (itf >= IRIS_USB_CDC_COUNT) return ESP_ERR_NOT_SUPPORTED;
+    if (s_state[itf] != NULL) return ESP_ERR_INVALID_STATE;
+    if (itf == 0) atomic_store(&s_console_host_seen, false);
+    esp_err_t err = iris_usb_device_acquire(runtime);
+    if (err != ESP_OK) return err;
     atomic_store(&state->host_open, false);
     atomic_store(&state->disconnect_pending, false);
     taskENTER_CRITICAL(&s_link_lock);
@@ -348,16 +429,15 @@ static esp_err_t usb_start(iris_runtime_t *runtime, iris_transport_state_t *stat
         .cdc_port = itf, .callback_rx = cdc_rx_callback,
         .callback_line_state_changed = cdc_line_state_callback,
     };
-    esp_err_t err = tinyusb_cdcacm_init(&cdc);
+    err = tinyusb_cdcacm_init(&cdc);
     if (err != ESP_OK) {
         taskENTER_CRITICAL(&s_link_lock);
         s_runtime[itf] = NULL;
         s_state[itf] = NULL;
         taskEXIT_CRITICAL(&s_link_lock);
-        if (s_users == 0) usb_driver_uninstall();
+        iris_usb_device_release();
         return err;
     }
-    ++s_users;
     state->driver_started = true;
     state->link_up = state->reported_link_up = false;
     return ESP_OK;
@@ -377,7 +457,7 @@ static void usb_stop(iris_runtime_t *runtime, iris_transport_state_t *state)
     s_runtime[itf] = NULL;
     s_state[itf] = NULL;
     taskEXIT_CRITICAL(&s_link_lock);
-    if (--s_users == 0) usb_driver_uninstall();
+    iris_usb_device_release();
     state->driver_started = false;
     atomic_store(&state->host_open, false);
     atomic_store(&state->disconnect_pending, false);

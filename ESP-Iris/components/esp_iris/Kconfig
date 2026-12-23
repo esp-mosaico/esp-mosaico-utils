@@ -109,7 +109,7 @@ menu "Device transports"
 
 config ESP_IRIS_TRANSPORT_USB
     bool "USB CDC console and independent Iris data interface"
-    depends on IDF_TARGET_ESP32S31
+    depends on IDF_TARGET_ESP32S31 || IDF_TARGET_ESP32P4
     depends on !BSP_USB_CONSOLE
     select TINYUSB_CDC_ENABLED
     select TINYUSB_SUSPEND_CALLBACK
@@ -205,6 +205,14 @@ config ESP_IRIS_DATA_LINK
     help
         USB exposes CDC interface 1 for data; TCP uses a separate port.
         UART and USB Serial/JTAG provide the printable control link only.
+
+config ESP_IRIS_TRANSPORT_WEBUSB
+    bool "WebUSB data interface"
+    depends on ESP_IRIS_TRANSPORT_USB && ESP_IRIS_DATA_LINK
+    default n
+    help
+        Add a vendor-specific interface alongside the two CDC functions.
+        Set TINYUSB_VENDOR_COUNT to 1 and enable both vendor FIFOs.
 
 config ESP_IRIS_TCP_DATA_PORT
     int "TCP data port"
