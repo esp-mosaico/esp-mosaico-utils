@@ -1436,6 +1436,17 @@ static void test_console_switch(void)
     rt->transport.active_state = &rt->transport.usb;
     const size_t old_write = write_limit;
     uint32_t id = 0;
+    rt->cdc_mode = IRIS_CDC_CONFIRM_CONSOLE;
+    const uint8_t invalid_record[] = "iris @invalid\n";
+    assert(feed_console(rt, invalid_record, sizeof(invalid_record) - 1) ==
+           sizeof(invalid_record) - 1);
+    assert(rt->tx_wire_length == 0);
+    uint8_t oversized[IRIS_CONSOLE_RECORD_BYTES + 2];
+    memset(oversized, 'a', sizeof(oversized));
+    oversized[sizeof(oversized) - 1] = '\n';
+    assert(feed_console(rt, oversized, sizeof(oversized)) == sizeof(oversized));
+    assert(rt->tx_wire_length == 0);
+    rt->cdc_mode = IRIS_CDC_CONSOLE;
     for (unsigned repeat = 0; repeat < 100; ++repeat) {
         incoming_offset = incoming_size = outgoing_size = 0;
         append_console_request(ESP_IRIS_CONTROL_SWITCH_DATA, ++id);
@@ -1459,6 +1470,13 @@ static void test_console_switch(void)
         assert(iris_frame_decode_in_place(outgoing + split, outgoing_size - split - 1, &reply) == ESP_OK);
         assert(reply.header.type == ESP_IRIS_CONTROL_PONG && reply.header.request_id == id);
         incoming_offset = incoming_size = outgoing_size = 0;
+        if (repeat == 0) {
+            append_control(ESP_IRIS_CONTROL_SWITCH_DATA, ++id, NULL, 0);
+            for (unsigned i = 0; i < 64; ++i) pump_link(rt);
+            assert(iris_frame_decode_in_place(outgoing, outgoing_size - 1, &reply) == ESP_OK);
+            assert(reply.header.type == ESP_IRIS_CONTROL_ERROR && rt->cdc_mode == IRIS_CDC_BINARY);
+            incoming_offset = incoming_size = outgoing_size = 0;
+        }
         if (repeat == 0) {
             unsigned before_idle = disconnects;
             now_us += IRIS_CDC_IDLE_US;
@@ -1484,7 +1502,45 @@ static void test_console_switch(void)
         assert(iris_console_frame_decode(outgoing + split + 2, outgoing_size - split - 2,
                                          false, &reply) == ESP_OK);
         assert(reply.header.type == ESP_IRIS_CONTROL_PONG && reply.header.request_id == id);
+        if (repeat == 0) {
+            incoming_offset = incoming_size = outgoing_size = 0;
+            append_console_request(ESP_IRIS_CONTROL_SWITCH_CONSOLE, ++id);
+            for (unsigned i = 0; i < 64; ++i) pump_link(rt);
+            assert(iris_console_frame_decode(outgoing + 2, outgoing_size - 2, false, &reply) == ESP_OK);
+            assert(reply.header.type == ESP_IRIS_CONTROL_ERROR && rt->cdc_mode == IRIS_CDC_CONSOLE);
+        }
     }
+    for (unsigned direction = 0; direction < 2; ++direction) {
+        for (unsigned partial = 0; partial < 2; ++partial) {
+            incoming_offset = incoming_size = outgoing_size = 0;
+            rt->cdc_mode = direction ? IRIS_CDC_BINARY : IRIS_CDC_CONSOLE;
+            rt->cdc_deadline_us = now_us + IRIS_CDC_IDLE_US;
+            esp_iris_wire_header_t h = {.channel = ESP_IRIS_CHANNEL_CONTROL,
+                .type = direction ? ESP_IRIS_CONTROL_SWITCH_CONSOLE : ESP_IRIS_CONTROL_SWITCH_DATA,
+                .request_id = ++id, .session_id = 123};
+            write_limit = sizeof(outgoing);
+            switch_console_wire(rt, &h);
+            assert(flush_tx(rt));
+            ++id;
+            iris_decoded_frame_t ping = {.header = {.channel = ESP_IRIS_CHANNEL_CONTROL,
+                .type = ESP_IRIS_CONTROL_PING, .session_id = 123,
+                .sequence = id, .request_id = id}};
+            handle_frame(rt, &ping, (uint64_t)now_us);
+            assert(cdc_confirming(rt) && rt->cdc_pong_pending && rt->tx_wire_length);
+            const int64_t deadline = rt->cdc_deadline_us;
+            write_limit = partial ? 1 : 0;
+            (void)pump_link(rt);
+            assert(cdc_confirming(rt) && rt->cdc_deadline_us == deadline);
+            assert(iris_link_claim(&g_iris_data, (uint8_t[16]){1}) == ESP_ERR_INVALID_STATE);
+            const unsigned before_timeout = disconnects;
+            now_us = deadline;
+            assert(!pump_link(rt) && disconnects == before_timeout + 1);
+            rt->tx_wire_length = rt->tx_wire_offset = 0;
+            rt->cdc_pong_pending = false;
+        }
+    }
+    rt->cdc_mode = IRIS_CDC_CONSOLE;
+    write_limit = 3;
     incoming_offset = incoming_size = outgoing_size = 0;
     append_console_request(ESP_IRIS_CONTROL_SWITCH_DATA, ++id);
     pump_link(rt);

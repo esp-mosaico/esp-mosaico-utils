@@ -14,7 +14,9 @@ HOST = Path(__file__).parent / "runtime_host"
 
 
 @pytest.mark.parametrize("external_registry", [False, True])
-def test_file_service_lifecycle(tmp_path: Path, external_registry: bool) -> None:
+@pytest.mark.parametrize("console_switch", [False, True])
+def test_file_service_lifecycle(tmp_path: Path, external_registry: bool,
+                                console_switch: bool) -> None:
     compiler = shutil.which("cc")
     if compiler is None:
         if os.environ.get("IRIS_REQUIRE_HOST_CC") == "1":
@@ -25,6 +27,8 @@ def test_file_service_lifecycle(tmp_path: Path, external_registry: bool) -> None
         "-std=c11", "-D_POSIX_C_SOURCE=200809L", "-Wall", "-Wextra",
         "-Werror", "-Wno-unused-parameter", "-ffunction-sections", "-fdata-sections",
     ]
+    if console_switch:
+        flags.append("-DCONFIG_ESP_IRIS_USB_CONSOLE_DATA_SWITCH=1")
     if sys.platform == "darwin":
         # The macOS SDK exposes mkdtemp through its Darwin feature namespace.
         flags.append("-D_DARWIN_C_SOURCE")

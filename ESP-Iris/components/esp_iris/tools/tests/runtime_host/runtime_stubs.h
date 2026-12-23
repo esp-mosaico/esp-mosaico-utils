@@ -115,6 +115,7 @@ static void fake_disconnect(iris_runtime_t *r, iris_transport_state_t *s) { ++di
 static bool usb_current = true, file_busy;
 bool iris_usb_console_current(void) { return usb_current; }
 bool iris_files_busy(void) { return file_busy; }
+bool iris_files_cleanup_pending(void) { return file_busy; }
 #endif
 static int fake_read(iris_runtime_t *r, iris_transport_state_t *s, uint8_t *b, size_t n) {
     if (n > incoming_size - incoming_offset) n = incoming_size - incoming_offset;

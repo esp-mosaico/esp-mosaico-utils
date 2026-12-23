@@ -80,7 +80,8 @@ that the existing CDC0 session enter binary data mode; `SWITCH_DATA_ACK`
 request and confirm the return to printable console. All four messages have
 empty payloads and use the existing session ID, owner and monotonically
 continuous per-channel sequence. Requests and acknowledgments carry the same
-request ID.
+request ID. A request for the current mode is rejected with CONTROL ERROR
+carrying `ESP_ERR_INVALID_STATE` (`0x103`).
 
 The acknowledgment is the final frame in the old encoding. After
 `SWITCH_DATA_ACK`, the host must send an empty CONTROL PING in binary encoding
@@ -92,8 +93,9 @@ confirmation must complete in printable encoding within 3 seconds before
 normal traffic resumes. Missing either confirmation invalidates the session.
 The endpoint returns to console after 15 seconds without
 valid binary traffic, DTR close, USB detach, suspend or reset; each such event
-invalidates the switched session. Switching is rejected as BUSY while any
-active transfer or competing data session exists. There is no takeover.
+invalidates the switched session. While any active transfer or competing data
+session exists, switching is rejected with CONTROL ERROR carrying
+`ESP_ERR_INVALID_STATE` (`0x103`). There is no takeover.
 
 In binary mode all data services, CONTROL and framed logs share CDC0 and obey
 the normal credit rules. Switching does not create a Python Gateway mode or
@@ -195,6 +197,8 @@ Implemented control types:
 | AUTH_RESULT | `0x16` | `accepted:u8` |
 | TASKS_REQUEST/TASKS_RESPONSE | `0x17/0x18` | empty / task stack snapshot |
 | PAIRING_REQUEST/PAIRING_RESPONSE | `0x19/0x1a` | empty / 64 ASCII hexadecimal characters; verified USB data link only |
+| SWITCH_DATA/SWITCH_DATA_ACK | `0x1b/0x1c` | empty / empty |
+| SWITCH_CONSOLE/SWITCH_CONSOLE_ACK | `0x1d/0x1e` | empty / empty |
 | ERROR | `0x7f` | `esp_err:u32, channel:u8, type:u8, reserved:u16` |
 
 CONTROL and reliable EVENT traffic are not charged against media/log credit.

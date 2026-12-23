@@ -95,6 +95,7 @@ typedef struct iris_runtime {
     /* Worker-owned. The physical interface and peer never change. */
     iris_cdc_mode_t cdc_mode;
     bool cdc_pending_lf;
+    bool cdc_pong_pending;
     int64_t cdc_deadline_us;
 #endif
     bool data_link;
@@ -204,6 +205,7 @@ static inline bool iris_binary_wire(const iris_runtime_t *runtime)
 #if CONFIG_ESP_IRIS_USB_CONSOLE_DATA_SWITCH
 bool iris_services_switch_busy(void);
 bool iris_services_data_cleanup(void);
+bool iris_files_cleanup_pending(void);
 bool iris_files_busy(void);
 bool iris_usb_console_current(void);
 #if CONFIG_ESP_IRIS_SYSTEM_UPDATE

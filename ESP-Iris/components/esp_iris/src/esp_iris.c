@@ -392,6 +392,8 @@ static void switch_console_wire(iris_runtime_t *rt, const esp_iris_wire_header_t
     else if (!iris_usb_console_current() || g_iris_data.hello_acked ||
              iris_services_switch_busy())
         error = ESP_ERR_INVALID_STATE;
+    else if (enter == iris_binary_wire(rt))
+        error = ESP_ERR_INVALID_STATE;
     if (error != ESP_OK) {
         (void)queue_error(rt, h->request_id, error, h->channel, h->type);
         return;
@@ -402,7 +404,6 @@ static void switch_console_wire(iris_runtime_t *rt, const esp_iris_wire_header_t
      * feeding any pending tail to the new decoder, even on partial writes. */
     if (queue_frame(rt, ESP_IRIS_CHANNEL_CONTROL, ack, ESP_IRIS_FLAG_RESPONSE,
                     h->request_id, 0, NULL, 0) != ESP_OK) return;
-    if (enter == iris_binary_wire(rt)) return;
     rt->cdc_mode = enter ? IRIS_CDC_CONFIRM_DATA : IRIS_CDC_CONFIRM_CONSOLE;
     rt->cdc_deadline_us = esp_timer_get_time() + IRIS_CDC_CONFIRM_US;
     rt->log_credit = 0;
@@ -450,10 +451,7 @@ static void handle_frame(iris_runtime_t *runtime,
         runtime->rx_sequence_seen[channel] = true;
     }
 #if CONFIG_ESP_IRIS_USB_CONSOLE_DATA_SWITCH
-    if (cdc_confirming(runtime)) {
-        runtime->cdc_mode = runtime->cdc_mode == IRIS_CDC_CONFIRM_DATA ?
-                            IRIS_CDC_BINARY : IRIS_CDC_CONSOLE;
-    }
+    if (cdc_confirming(runtime)) runtime->cdc_pong_pending = true;
     if (runtime->cdc_mode == IRIS_CDC_BINARY)
         runtime->cdc_deadline_us = (int64_t)received_us + IRIS_CDC_IDLE_US;
     if (channel == ESP_IRIS_CHANNEL_CONTROL &&
@@ -598,6 +596,7 @@ static void end_session(iris_runtime_t *runtime)
     runtime->cdc_mode = IRIS_CDC_CONSOLE;
     runtime->cdc_deadline_us = 0;
     runtime->cdc_pending_lf = false;
+    runtime->cdc_pong_pending = false;
 #endif
     runtime->session_id = 0;
     memset(runtime->owner_id, 0, sizeof(runtime->owner_id));
@@ -629,6 +628,15 @@ static bool flush_tx(iris_runtime_t *runtime)
         runtime->tx_wire_offset = 0;
         ++runtime->tx_frames;
         iris_log_console_frame_end(runtime);
+#if CONFIG_ESP_IRIS_USB_CONSOLE_DATA_SWITCH
+        if (runtime->cdc_pong_pending) {
+            runtime->cdc_pong_pending = false;
+            runtime->cdc_mode = runtime->cdc_mode == IRIS_CDC_CONFIRM_DATA ?
+                                IRIS_CDC_BINARY : IRIS_CDC_CONSOLE;
+            if (runtime->cdc_mode == IRIS_CDC_BINARY)
+                runtime->cdc_deadline_us = esp_timer_get_time() + IRIS_CDC_IDLE_US;
+        }
+#endif
     }
     return true;
 }

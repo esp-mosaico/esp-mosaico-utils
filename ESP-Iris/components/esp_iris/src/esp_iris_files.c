@@ -139,12 +139,19 @@ static QueueHandle_t s_completion_queue;
 static TaskHandle_t s_file_task;
 static atomic_uint s_active_token = ATOMIC_VAR_INIT(0);
 static uint32_t s_next_token;
+static atomic_uint s_cleanup_token;
 #if CONFIG_ESP_IRIS_USB_CONSOLE_DATA_SWITCH
 static atomic_bool s_handle_open;
 
+bool iris_files_cleanup_pending(void)
+{
+    return atomic_load(&s_cleanup_token) != 0;
+}
+
 bool iris_files_busy(void)
 {
-    return atomic_load(&s_active_token) != 0 || atomic_load(&s_handle_open);
+    return atomic_load(&s_active_token) != 0 ||
+           atomic_load(&s_cleanup_token) != 0 || atomic_load(&s_handle_open);
 }
 #endif
 static iris_file_task_context_t *s_task_context;
@@ -1114,6 +1121,8 @@ static void file_task(void *argument)
 #if CONFIG_ESP_IRIS_USB_CONSOLE_DATA_SWITCH
             atomic_store(&s_handle_open, context->handle.kind != IRIS_FILE_HANDLE_NONE);
 #endif
+            unsigned int expected = context->work.token;
+            (void)atomic_compare_exchange_strong(&s_cleanup_token, &expected, 0);
             continue;
         }
         process_work(&context->work, &context->completion, &context->handle,
@@ -1293,6 +1302,11 @@ void iris_files_deinit(void)
     heap_caps_free(s_task_context);
     s_task_context = NULL;
     s_allocated_bytes = 0;
+    atomic_store(&s_active_token, 0);
+    atomic_store(&s_cleanup_token, 0);
+#if CONFIG_ESP_IRIS_USB_CONSOLE_DATA_SWITCH
+    atomic_store(&s_handle_open, false);
+#endif
 }
 
 void iris_files_session_end(uint32_t session_id)
@@ -1300,15 +1314,22 @@ void iris_files_session_end(uint32_t session_id)
     if (s_work_queue == NULL || session_id == 0) {
         return;
     }
+    /* No new file work can start while cleanup is pending, so a later
+     * session cannot own the worker's single handle. Preserve the first end. */
+    if (atomic_load(&s_cleanup_token) != 0) return;
     xQueueReset(s_work_queue);
     if (s_completion_queue != NULL) {
         xQueueReset(s_completion_queue);
     }
-    atomic_store(&s_active_token, 0);
     iris_file_work_t work = {
         .kind = IRIS_FILE_WORK_SESSION_END,
         .session_id = session_id,
     };
+    work.token = ++s_next_token;
+    if (work.token == 0) work.token = ++s_next_token;
+    /* Reserve the worker until it has processed this session's cleanup. */
+    atomic_store(&s_cleanup_token, work.token);
+    atomic_store(&s_active_token, 0);
     (void)xQueueOverwrite(s_work_queue, &work);
 }
 
@@ -1345,6 +1366,10 @@ bool iris_files_handle_frame(iris_runtime_t *runtime,
     }
     if (frame->header.payload_size > IRIS_FILE_WORK_PAYLOAD_SIZE) {
         immediate_status(runtime, frame, ESP_IRIS_FILE_STATUS_INVALID_ARGUMENT);
+        return true;
+    }
+    if (atomic_load(&s_cleanup_token) != 0) {
+        immediate_status(runtime, frame, ESP_IRIS_FILE_STATUS_BUSY);
         return true;
     }
     uint32_t token = ++s_next_token;
@@ -1410,6 +1435,9 @@ uint32_t iris_files_static_bytes(void)
 {
     return (IRIS_FILE_REGISTRY_EXTERNAL ? 0 : sizeof(s_volumes)) + sizeof(s_volume_lock) + sizeof(s_work_queue) +
         sizeof(s_completion_queue) + sizeof(s_file_task) +
-        sizeof(s_active_token) + sizeof(s_next_token) +
+        sizeof(s_active_token) + sizeof(s_next_token) + sizeof(s_cleanup_token) +
+#if CONFIG_ESP_IRIS_USB_CONSOLE_DATA_SWITCH
+        sizeof(s_handle_open) +
+#endif
         sizeof(s_task_context) + sizeof(s_allocated_bytes);
 }

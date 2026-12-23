@@ -21,6 +21,9 @@ static void console_command(iris_runtime_t *runtime, size_t length)
             handle_frame(runtime, &frame, (uint64_t)esp_timer_get_time());
         } else {
             ++runtime->invalid_frames;
+#if CONFIG_ESP_IRIS_USB_CONSOLE_DATA_SWITCH
+            if (!cdc_confirming(runtime))
+#endif
             console_reply(runtime, "iris: invalid 0.2 control record\r\n");
         }
         return;
@@ -60,6 +63,9 @@ static size_t feed_console(iris_runtime_t *runtime, const uint8_t *data, size_t 
         const uint8_t value = data[i];
         if (value == '\n' || value == '\r') {
             if (runtime->rx_discarding) {
+#if CONFIG_ESP_IRIS_USB_CONSOLE_DATA_SWITCH
+                if (!cdc_confirming(runtime))
+#endif
                 console_reply(runtime, "iris: control record too long\r\n");
             } else {
                 console_command(runtime, runtime->rx_wire_length);

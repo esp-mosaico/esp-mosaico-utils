@@ -4,7 +4,36 @@ All notable ESP-Iris component changes are documented in this file.
 
 ## Unreleased
 
-## 0.2.0
+## 0.3.0 - 2026-12-23
+
+- Add reversible USB CDC0 console/data mode switching
+  (`CONFIG_ESP_IRIS_USB_CONSOLE_DATA_SWITCH`), advertising
+  `CAP_CONSOLE_DATA_SWITCH` (capability bit 21) and CONTROL
+  `SWITCH_DATA`/`SWITCH_DATA_ACK`/`SWITCH_CONSOLE`/`SWITCH_CONSOLE_ACK`
+  (`0x1b`–`0x1e`) with golden vectors, symmetric 3 s empty `PING`/`PONG`
+  confirmation, 15 s idle expiry, DTR/detach/suspend/reset invalidation,
+  mutual exclusion and busy/cleanup guards (`ESP_ERR_INVALID_STATE`), and
+  credit-gated framed logs plus binary data services on CDC0 without opening
+  CDC1.
+- Add an optional WebUSB data transport (`CONFIG_ESP_IRIS_TRANSPORT_WEBUSB`)
+  alongside both USB CDC functions, with shared TinyUSB stack acquisition and
+  release, BOS and MS OS 2.0 WinUSB descriptors, live log following,
+  `PAIRING_REQUEST` restricted to verified USB CDC data links, browser setup
+  guidance in `docs/webusb.md`, and `examples/minimal` WebUSB/echo defaults.
+- Add ESP32-P4 USB High-Speed and WebUSB support
+  (`TINYUSB_PORT_HIGH_SPEED_0`, atomic UTMI shutdown, explicit HS device
+  qualifier, `idf_component.yml` target rule `target in [esp32s31, esp32p4]`,
+  ESP-IDF 5.5+ `hal`/`esp_hal_usb` selection, and
+  `examples/minimal/sdkconfig.p4-usb.defaults`).
+- Require Python 3.10+ at Developer Gateway startup, fail closed on invalid or
+  mismatched POSIX USB lock descriptor inheritance in `iris_usb_flash`, and
+  refresh canonical USB endpoint bindings during takeover.
+- Verify Registry-normalized `idf_component.yml` manifests (including example
+  overrides) in component package checks, consolidate English component guides
+  under `docs/`, and remove duplicate `README_zh.md` plus legacy
+  `examples/file_service` and obsolete test fixtures.
+
+## 0.2.0 - 2026-11-17
 
 - Publish a self-contained component with Registry example launchers, isolated
   Gateway setup and environment diagnostics, and package-local documentation.

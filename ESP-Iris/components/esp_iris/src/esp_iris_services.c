@@ -1523,7 +1523,8 @@ static bool handle_service_control(iris_runtime_t *runtime,
 #if CONFIG_ESP_IRIS_USB_CONSOLE_DATA_SWITCH
 bool iris_services_data_cleanup(void)
 {
-    return atomic_load(&s_session_cleanup) || s_data_cleanup_session != 0;
+    return atomic_load(&s_session_cleanup) || s_data_cleanup_session != 0 ||
+           iris_files_cleanup_pending();
 }
 
 bool iris_services_switch_busy(void)

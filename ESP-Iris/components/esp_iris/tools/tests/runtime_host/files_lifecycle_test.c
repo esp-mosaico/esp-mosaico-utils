@@ -33,6 +33,7 @@ typedef struct {
 static size_t free_internal = 1024U * 1024U;
 static size_t task_allocation;
 static bool fail_task_create;
+static bool force_task_timeout;
 static unsigned queued_responses;
 static uint16_t last_response_status;
 
@@ -113,7 +114,8 @@ int xQueueSend(QueueHandle_t handle, const void *item, TickType_t ticks)
     }
     memcpy(queue->item, item, queue->item_size);
     queue->occupied = true;
-    if (*(const iris_file_work_kind_t *)item == IRIS_FILE_WORK_STOP) {
+    if (!force_task_timeout && handle == s_work_queue &&
+        *(const iris_file_work_kind_t *)item == IRIS_FILE_WORK_STOP) {
         free_internal += task_allocation;
         task_allocation = 0;
         s_file_task = NULL;
@@ -318,5 +320,47 @@ int main(void)
     assert(iris_files_allocated_bytes() > 0);
     iris_files_deinit();
     assert_released(baseline);
+#if CONFIG_ESP_IRIS_USB_CONSOLE_DATA_SWITCH
+    request.header.payload_size = 0;
+    assert(iris_files_handle_frame(&runtime, &request));
+    assert(iris_files_busy());
+    /* Model a worker that has taken the request but has not finished it. */
+    iris_file_work_t running;
+    assert(xQueueReceive(s_work_queue, &running, 0) == pdTRUE);
+    iris_files_session_end(runtime.session_id);
+    assert(iris_files_busy());
+    assert(atomic_load(&s_active_token) == 0);
+    const unsigned cleanup = atomic_load(&s_cleanup_token);
+    runtime.session_id = 43;
+    assert(iris_files_handle_frame(&runtime, &request));
+    assert(last_response_status == ESP_IRIS_FILE_STATUS_BUSY);
+    iris_files_session_end(runtime.session_id);
+    assert(atomic_load(&s_cleanup_token) == cleanup);
+    runtime.session_id = 42;
+    iris_file_completion_t stale = {.token = running.token};
+    assert(xQueueSend(s_completion_queue, &stale, 0) == pdTRUE);
+    assert(!iris_files_queue_next(&runtime));
+    assert(iris_files_busy());
+    /* The worker clears the reservation only after processing cleanup. */
+    file_task(s_task_context);
+    assert(!iris_files_busy());
+    iris_files_deinit();
+    assert_released(baseline);
+
+    assert(iris_files_handle_frame(&runtime, &request));
+    assert(iris_files_busy());
+    iris_files_deinit();
+    assert(!iris_files_busy());
+    assert_released(baseline);
+
+    assert(iris_files_handle_frame(&runtime, &request));
+    assert(iris_files_busy());
+    atomic_store(&s_handle_open, true);
+    force_task_timeout = true;
+    iris_files_deinit();
+    force_task_timeout = false;
+    assert(!iris_files_busy());
+    assert_released(baseline);
+#endif
     return 0;
 }
