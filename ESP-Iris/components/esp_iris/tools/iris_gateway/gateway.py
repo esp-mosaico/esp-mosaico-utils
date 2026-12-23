@@ -16,6 +16,7 @@ from typing import Any
 
 from aiohttp import BodyPartReader, WSMsgType, web
 
+from . import __version__
 from .boot_identity import boot_id_text
 from .client_lifecycle import CAPABILITY as LIFECYCLE_CAPABILITY
 from .compat import to_thread
@@ -854,7 +855,7 @@ def create_app(service: GatewayService) -> web.Application:
                     service.project.registry.session(service.project.registry.session_id)
                     if service.project is not None else None
                 ),
-                "esp_iris_version": "0.2.0",
+                "esp_iris_version": __version__,
                 "source": service.source_identity,
                 "esp_iris_revision": os.environ.get(
                     "ESP_IRIS_SOURCE_REVISION", "unknown"

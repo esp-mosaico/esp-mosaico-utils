@@ -19,7 +19,7 @@ Create this example from the Component Registry, then run the commands below
 from its directory:
 
 ```bash
-idf.py create-project-from-example "espressif/esp_iris=0.2.0:rpc_jobs"
+idf.py create-project-from-example "espressif/esp_iris=0.3.0:rpc_jobs"
 cd rpc_jobs
 ```
 

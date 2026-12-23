@@ -47,7 +47,7 @@ without borrowing runtime files from the checkout:
 
 ```sh
 compote component pack --project-dir ESP-Iris/components/esp_iris --name esp_iris --dest-dir /tmp/iris-package
-python ESP-Iris/tools/check_component_package.py /tmp/iris-package/esp_iris_0.2.0.tgz --work-dir /tmp/iris-package-check
+python ESP-Iris/tools/check_component_package.py /tmp/iris-package/esp_iris_0.3.0.tgz --work-dir /tmp/iris-package-check
 ```
 
 In an activated IDF environment, add `--build --target esp32h2 --transport usj`

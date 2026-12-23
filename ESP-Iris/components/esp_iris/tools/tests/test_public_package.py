@@ -38,7 +38,7 @@ def test_unmatched_public_run_cannot_authorize_release(tmp_path, monkeypatch):
     archive = tmp_path / "package.tgz"
     report = tmp_path / "report.json"
     monkeypatch.setattr(sys, "argv", ["check", str(archive), "--report", str(report)])
-    monkeypatch.setattr(checker, "validate_archive", lambda _: ({"a": b"bytes"}, "0.2.0"))
+    monkeypatch.setattr(checker, "validate_archive", lambda _: ({"a": b"bytes"}, "0.3.0"))
 
     def api(repository, path, payload=None):
         assert payload is None
