@@ -1,4 +1,4 @@
-version: "0.2.0"
+version: "0.3.0"
 description: ESP-IDF console extensions and independent observability data links
 license: Apache-2.0
 maintainers:
@@ -34,9 +34,9 @@ files:
     - "**/*.tsbuildinfo"
     - "**/.venv*/**/*"
     - tools/**/node_modules/**/*
-    - tools/**/.mypy_cache/**/*
-    - tools/**/.pytest_cache/**/*
-    - tools/**/.ruff_cache/**/*
+    - "**/.mypy_cache/**/*"
+    - "**/.pytest_cache/**/*"
+    - "**/.ruff_cache/**/*"
     - tools/**/test-results/**/*
     - tools/**/playwright-report/**/*
     - examples/**/build*/**/*

@@ -81,6 +81,13 @@ static bool update_in_progress(void)
            s_system_update.status.phase == ESP_IRIS_SYSTEM_UPDATE_PHASE_COMMITTING;
 }
 
+#if CONFIG_ESP_IRIS_USB_CONSOLE_DATA_SWITCH
+bool iris_system_update_busy(void)
+{
+    return update_in_progress();
+}
+#endif
+
 static void hash_abort(void)
 {
     if (s_system_update.hash_active) {

@@ -8,7 +8,7 @@ if sys.version_info < (3, 10):  # noqa: UP036 - report unsupported runtimes befo
 from .protocol import Frame, FrameDecoder
 
 __all__ = ["Frame", "FrameDecoder", "IrisHub"]
-__version__ = "0.2.0"
+__version__ = "0.3.0"
 
 
 def __getattr__(name: str):

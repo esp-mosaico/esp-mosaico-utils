@@ -28,7 +28,7 @@ integrating.
 From an empty directory using the Component Registry:
 
 ```bash
-idf.py create-project-from-example "espressif/esp_iris=0.2.0:minimal"
+idf.py create-project-from-example "espressif/esp_iris=0.3.0:minimal"
 cd minimal
 idf.py -D IDF_TARGET=esp32h2 -D SDKCONFIG_DEFAULTS=sdkconfig.usj.defaults build
 python esp_iris.py setup

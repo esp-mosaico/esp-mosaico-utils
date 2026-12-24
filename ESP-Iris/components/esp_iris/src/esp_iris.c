@@ -90,6 +90,11 @@ esp_err_t iris_link_claim(iris_runtime_t *runtime, const uint8_t owner_id[16])
     uint8_t nonzero = 0;
     for (size_t i = 0; i < 16; ++i) nonzero |= owner_id[i];
     if (!nonzero) return ESP_ERR_INVALID_ARG;
+#if CONFIG_ESP_IRIS_USB_CONSOLE_DATA_SWITCH
+    if (runtime->data_link && (g_iris.cdc_mode != IRIS_CDC_CONSOLE ||
+                              iris_services_data_cleanup()))
+        return ESP_ERR_INVALID_STATE;
+#endif
     const iris_runtime_t *peer = iris_peer_runtime(runtime);
     if (peer != NULL && peer->hello_acked && memcmp(peer->owner_id, owner_id, 16) != 0)
         return ESP_ERR_INVALID_STATE;
@@ -364,6 +369,47 @@ static void handle_crash(iris_runtime_t *runtime,
                       header->channel, header->type);
 }
 
+#if CONFIG_ESP_IRIS_USB_CONSOLE_DATA_SWITCH
+#define IRIS_CDC_CONFIRM_US 3000000LL
+#define IRIS_CDC_IDLE_US 15000000LL
+
+static bool cdc_confirming(const iris_runtime_t *rt)
+{
+    return rt->cdc_mode == IRIS_CDC_CONFIRM_DATA ||
+           rt->cdc_mode == IRIS_CDC_CONFIRM_CONSOLE;
+}
+
+/* The worker serializes both runtimes. A non-console state reserves data
+ * ownership through both handshakes, including the return to text. */
+static void switch_console_wire(iris_runtime_t *rt, const esp_iris_wire_header_t *h)
+{
+    const bool enter = h->type == ESP_IRIS_CONTROL_SWITCH_DATA;
+    esp_err_t error = ESP_OK;
+    if (rt->data_link || rt->transport.active_ops != &g_iris_usb_transport_ops)
+        error = ESP_ERR_NOT_SUPPORTED;
+    else if (h->payload_size || h->flags || h->stream_id || !h->request_id)
+        error = ESP_ERR_INVALID_ARG;
+    else if (!iris_usb_console_current() || g_iris_data.hello_acked ||
+             iris_services_switch_busy())
+        error = ESP_ERR_INVALID_STATE;
+    else if (enter == iris_binary_wire(rt))
+        error = ESP_ERR_INVALID_STATE;
+    if (error != ESP_OK) {
+        (void)queue_error(rt, h->request_id, error, h->channel, h->type);
+        return;
+    }
+    const uint8_t ack = enter ? ESP_IRIS_CONTROL_SWITCH_DATA_ACK :
+                                ESP_IRIS_CONTROL_SWITCH_CONSOLE_ACK;
+    /* Encode ACK now. pump_link drains this single TX slot completely before
+     * feeding any pending tail to the new decoder, even on partial writes. */
+    if (queue_frame(rt, ESP_IRIS_CHANNEL_CONTROL, ack, ESP_IRIS_FLAG_RESPONSE,
+                    h->request_id, 0, NULL, 0) != ESP_OK) return;
+    rt->cdc_mode = enter ? IRIS_CDC_CONFIRM_DATA : IRIS_CDC_CONFIRM_CONSOLE;
+    rt->cdc_deadline_us = esp_timer_get_time() + IRIS_CDC_CONFIRM_US;
+    rt->log_credit = 0;
+}
+#endif
+
 static void handle_frame(iris_runtime_t *runtime,
                          const iris_decoded_frame_t *frame,
                          uint64_t received_us)
@@ -379,6 +425,17 @@ static void handle_frame(iris_runtime_t *runtime,
         ++runtime->invalid_frames;
         return;
     }
+#if CONFIG_ESP_IRIS_USB_CONSOLE_DATA_SWITCH
+    if (runtime->cdc_mode != IRIS_CDC_CONSOLE) {
+        const esp_iris_wire_header_t *h = &frame->header;
+        if (!iris_usb_console_current()) return;
+        if (cdc_confirming(runtime)) {
+            if (h->channel != ESP_IRIS_CHANNEL_CONTROL || h->type != ESP_IRIS_CONTROL_PING ||
+                h->payload_size || !h->request_id || h->flags || h->stream_id) return;
+        } else if (h->channel == ESP_IRIS_CHANNEL_CONTROL &&
+                   h->type == ESP_IRIS_CONTROL_HELLO_ACK) return;
+    }
+#endif
     /* HELLO_ACK is idempotent; NEW_SESSION authenticates before resetting.
      * All other frames use RFC 1982-style uint32 serial arithmetic. */
     const uint8_t channel = frame->header.channel;
@@ -393,6 +450,17 @@ static void handle_frame(iris_runtime_t *runtime,
         runtime->rx_sequence[channel] = frame->header.sequence;
         runtime->rx_sequence_seen[channel] = true;
     }
+#if CONFIG_ESP_IRIS_USB_CONSOLE_DATA_SWITCH
+    if (cdc_confirming(runtime)) runtime->cdc_pong_pending = true;
+    if (runtime->cdc_mode == IRIS_CDC_BINARY)
+        runtime->cdc_deadline_us = (int64_t)received_us + IRIS_CDC_IDLE_US;
+    if (channel == ESP_IRIS_CHANNEL_CONTROL &&
+        (frame->header.type == ESP_IRIS_CONTROL_SWITCH_DATA ||
+         frame->header.type == ESP_IRIS_CONTROL_SWITCH_CONSOLE)) {
+        switch_console_wire(runtime, &frame->header);
+        return;
+    }
+#endif
 #if CONFIG_ESP_IRIS_TRANSPORT_WEBUSB
     if (runtime->transport.active_ops == &g_iris_webusb_transport_ops)
         runtime->transport.webusb_last_rx_us = (int64_t)received_us;
@@ -422,9 +490,15 @@ static void handle_frame(iris_runtime_t *runtime,
 static size_t feed_rx(iris_runtime_t *runtime, const uint8_t *data,
                     size_t length)
 {
-    if (!runtime->data_link) return feed_console(runtime, data, length);
+    if (!iris_binary_wire(runtime)) return feed_console(runtime, data, length);
     for (size_t i = 0; i < length; ++i) {
         const uint8_t value = data[i];
+#if CONFIG_ESP_IRIS_USB_CONSOLE_DATA_SWITCH
+        if (runtime->cdc_pending_lf) {
+            runtime->cdc_pending_lf = false;
+            if (value == '\n') continue;
+        }
+#endif
         if (value == 0) {
             if (runtime->rx_discarding) {
                 runtime->rx_discarding = false;
@@ -518,6 +592,12 @@ static void end_session(iris_runtime_t *runtime)
     taskENTER_CRITICAL(&runtime->event_lock);
     runtime->pending_events = 0;
     taskEXIT_CRITICAL(&runtime->event_lock);
+#if CONFIG_ESP_IRIS_USB_CONSOLE_DATA_SWITCH
+    runtime->cdc_mode = IRIS_CDC_CONSOLE;
+    runtime->cdc_deadline_us = 0;
+    runtime->cdc_pending_lf = false;
+    runtime->cdc_pong_pending = false;
+#endif
     runtime->session_id = 0;
     memset(runtime->owner_id, 0, sizeof(runtime->owner_id));
     runtime->log_credit = 0;
@@ -548,16 +628,25 @@ static bool flush_tx(iris_runtime_t *runtime)
         runtime->tx_wire_offset = 0;
         ++runtime->tx_frames;
         iris_log_console_frame_end(runtime);
+#if CONFIG_ESP_IRIS_USB_CONSOLE_DATA_SWITCH
+        if (runtime->cdc_pong_pending) {
+            runtime->cdc_pong_pending = false;
+            runtime->cdc_mode = runtime->cdc_mode == IRIS_CDC_CONFIRM_DATA ?
+                                IRIS_CDC_BINARY : IRIS_CDC_CONSOLE;
+            if (runtime->cdc_mode == IRIS_CDC_BINARY)
+                runtime->cdc_deadline_us = esp_timer_get_time() + IRIS_CDC_IDLE_US;
+        }
+#endif
     }
     return true;
 }
 
 static void queue_next_log(iris_runtime_t *runtime)
 {
-    if (runtime->data_link && runtime->log_credit < IRIS_LOG_PAYLOAD_HEADER_SIZE) {
+    if (iris_binary_wire(runtime) && runtime->log_credit < IRIS_LOG_PAYLOAD_HEADER_SIZE) {
         return;
     }
-    if (!runtime->data_link && !iris_log_uses_native_console(runtime)) {
+    if (!iris_binary_wire(runtime) && !iris_log_uses_native_console(runtime)) {
         taskENTER_CRITICAL(&runtime->log_lock);
         const uint32_t dropped = runtime->log_dropped_bytes;
         taskEXIT_CRITICAL(&runtime->log_lock);
@@ -572,11 +661,11 @@ static void queue_next_log(iris_runtime_t *runtime)
         }
     }
     iris_log_record_t record;
-    if (!iris_log_pop(runtime, runtime->data_link ? runtime->log_credit
+    if (!iris_log_pop(runtime, iris_binary_wire(runtime) ? runtime->log_credit
                                                 : UINT32_MAX, &record)) {
         return;
     }
-    if (!runtime->data_link) {
+    if (!iris_binary_wire(runtime)) {
         /* Native UART/Serial-JTAG output is already forwarded by the log tap.
          * Network and application USB consoles receive the same plain bytes. */
         iris_log_forward_deferred(&record);
@@ -603,6 +692,13 @@ static void queue_next_log(iris_runtime_t *runtime)
 
 static bool pump_link(iris_runtime_t *runtime)
 {
+#if CONFIG_ESP_IRIS_USB_CONSOLE_DATA_SWITCH
+    if (runtime->cdc_mode != IRIS_CDC_CONSOLE &&
+        (!iris_usb_console_current() || esp_timer_get_time() >= runtime->cdc_deadline_us)) {
+        iris_transport_disconnect(runtime);
+        return false;
+    }
+#endif
     bool progressed = flush_tx(runtime);
     if (runtime->tx_wire_length == 0 && runtime->disconnect_after_tx) {
         runtime->disconnect_after_tx = false;
@@ -635,6 +731,9 @@ static bool pump_link(iris_runtime_t *runtime)
         progressed = true;
     }
 
+#if CONFIG_ESP_IRIS_USB_CONSOLE_DATA_SWITCH
+    if (cdc_confirming(runtime) && !runtime->tx_wire_length) return progressed;
+#endif
     if (runtime->tx_wire_length == 0) {
         const int64_t now = esp_timer_get_time();
         if (runtime->data_link && !runtime->hello_acked &&

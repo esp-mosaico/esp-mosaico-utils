@@ -69,6 +69,38 @@ of data aborts its live streams/transfers while preserving control. Reboot or
 final owner release invalidates all bindings. No mutation is automatically
 replayed after reconnect.
 
+### CDC0 console/data switching
+
+USB devices may advertise `CAP_CONSOLE_DATA_SWITCH` (capability bit 21) only
+when CDC0 supports switching between printable console and framed binary data.
+CDC1 remains the data endpoint. `CONTROL SWITCH_DATA` (`27`, `0x1b`) requests
+that the existing CDC0 session enter binary data mode; `SWITCH_DATA_ACK`
+(`28`, `0x1c`) confirms it. `SWITCH_CONSOLE` (`29`, `0x1d`) and
+`SWITCH_CONSOLE_ACK` (`30`, `0x1e`)
+request and confirm the return to printable console. All four messages have
+empty payloads and use the existing session ID, owner and monotonically
+continuous per-channel sequence. Requests and acknowledgments carry the same
+request ID. A request for the current mode is rejected with CONTROL ERROR
+carrying `ESP_ERR_INVALID_STATE` (`0x103`).
+
+The acknowledgment is the final frame in the old encoding. After
+`SWITCH_DATA_ACK`, the host must send an empty CONTROL PING in binary encoding
+and receive an empty CONTROL PONG in binary encoding within 3 seconds. No
+other traffic may be sent until this confirmation succeeds. This PING/PONG
+confirms the encoding change without opening another session. On return,
+`SWITCH_CONSOLE_ACK` is the final binary frame. The same empty PING/PONG
+confirmation must complete in printable encoding within 3 seconds before
+normal traffic resumes. Missing either confirmation invalidates the session.
+The endpoint returns to console after 15 seconds without
+valid binary traffic, DTR close, USB detach, suspend or reset; each such event
+invalidates the switched session. While any active transfer or competing data
+session exists, switching is rejected with CONTROL ERROR carrying
+`ESP_ERR_INVALID_STATE` (`0x103`). There is no takeover.
+
+In binary mode all data services, CONTROL and framed logs share CDC0 and obey
+the normal credit rules. Switching does not create a Python Gateway mode or
+change Gateway behavior.
+
 ## Envelope
 
 Each frame is encoded as:
@@ -165,6 +197,8 @@ Implemented control types:
 | AUTH_RESULT | `0x16` | `accepted:u8` |
 | TASKS_REQUEST/TASKS_RESPONSE | `0x17/0x18` | empty / task stack snapshot |
 | PAIRING_REQUEST/PAIRING_RESPONSE | `0x19/0x1a` | empty / 64 ASCII hexadecimal characters; verified USB data link only |
+| SWITCH_DATA/SWITCH_DATA_ACK | `0x1b/0x1c` | empty / empty |
+| SWITCH_CONSOLE/SWITCH_CONSOLE_ACK | `0x1d/0x1e` | empty / empty |
 | ERROR | `0x7f` | `esp_err:u32, channel:u8, type:u8, reserved:u16` |
 
 CONTROL and reliable EVENT traffic are not charged against media/log credit.

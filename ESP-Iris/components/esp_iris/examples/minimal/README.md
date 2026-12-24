@@ -51,7 +51,7 @@ After the selected version is published, create a standalone example in an
 empty working directory. For H2 USB Serial/JTAG with IDF 5.5 or later:
 
 ```bash
-idf.py create-project-from-example "espressif/esp_iris=0.2.0:minimal"
+idf.py create-project-from-example "espressif/esp_iris=0.3.0:minimal"
 cd minimal
 idf.py -D IDF_TARGET=esp32h2 -D SDKCONFIG_DEFAULTS=sdkconfig.usj.defaults build
 python esp_iris.py setup

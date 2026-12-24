@@ -131,7 +131,7 @@ def test_registry_verification_preserves_existing_project(tmp_path):
     marker = project / "keep.txt"
     marker.write_text("existing project")
     with pytest.raises(ValueError, match="new work directory"):
-        checker.prepare_registry_consumer(tmp_path, "0.2.0", "https://components-staging.espressif.com")
+        checker.prepare_registry_consumer(tmp_path, "0.3.0", "https://components-staging.espressif.com")
     assert marker.read_text() == "existing project"
 
 
@@ -148,11 +148,11 @@ def test_downloaded_example_uses_registry_dependency(tmp_path, monkeypatch, loca
     monkeypatch.setattr(checker.subprocess, "run", download)
     if local_key:
         with pytest.raises(ValueError, match="local or Git"):
-            checker.prepare_registry_consumer(tmp_path, "0.2.0", registry)
+            checker.prepare_registry_consumer(tmp_path, "0.3.0", registry)
     else:
-        project, component = checker.prepare_registry_consumer(tmp_path, "0.2.0", registry)
+        project, component = checker.prepare_registry_consumer(tmp_path, "0.3.0", registry)
         data = checker.YAML(typ="safe").load(project / "main/idf_component.yml")
-        assert data["dependencies"]["espressif/esp_iris"] == {"version": "=0.2.0", "registry_url": registry}
+        assert data["dependencies"]["espressif/esp_iris"] == {"version": "=0.3.0", "registry_url": registry}
         assert not component.exists()
 
 

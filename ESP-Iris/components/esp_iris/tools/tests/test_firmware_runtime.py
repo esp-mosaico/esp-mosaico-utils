@@ -46,6 +46,8 @@ def test_firmware_runtime(tmp_path: Path, multi_transport: bool, service_profile
         flags += ["-DCONFIG_ESP_IRIS_REDIRECT_STDIO=0"]
     if multi_transport:
         flags += ["-DCONFIG_ESP_IRIS_TRANSPORT_USB=1"]
+        if tick_rate_hz == 1000:
+            flags += ["-DCONFIG_ESP_IRIS_USB_CONSOLE_DATA_SWITCH=1"]
     if persistent:
         flags += ["-DCONFIG_ESP_IRIS_SERVICE_PERSISTENT=1"]
         if service_profile in {"none", "inventory"}:

@@ -136,7 +136,8 @@ typedef struct {
 } iris_service_state_t;
 
 static iris_service_state_t *s_services;
-static uint32_t s_data_cleanup_session;
+static atomic_uint s_data_cleanup_session;
+static atomic_bool s_session_cleanup;
 /* Protected by s_services_lock; only the protocol task executes the action.
  * Disconnect preserves it; explicit service deinit cancels it. */
 static int64_t s_restart_at_us;
@@ -1519,6 +1520,36 @@ static bool handle_service_control(iris_runtime_t *runtime,
 
 #include "esp_iris_executor.inc"
 
+#if CONFIG_ESP_IRIS_USB_CONSOLE_DATA_SWITCH
+bool iris_services_data_cleanup(void)
+{
+    return atomic_load(&s_session_cleanup) || s_data_cleanup_session != 0 ||
+           iris_files_cleanup_pending();
+}
+
+bool iris_services_switch_busy(void)
+{
+    /* The executor owns mutable service context until it publishes IDLE. */
+    if (executor_busy() || s_data_cleanup_session || iris_files_busy()) return true;
+#if CONFIG_ESP_IRIS_SYSTEM_UPDATE
+    if (iris_system_update_busy()) return true;
+#endif
+    iris_service_state_t *state = service_state(false);
+    if (!valid_state(state)) return false;
+    taskENTER_CRITICAL(&s_services_lock);
+    bool busy = false;
+#if CONFIG_ESP_IRIS_OTA
+    busy = state->ota && state->ota->active;
+#endif
+    if (state->streams) {
+        busy |= state->streams->capture.active;
+        for (size_t i = 0; i < 3; ++i) busy |= state->streams->media[i].active;
+    }
+    taskEXIT_CRITICAL(&s_services_lock);
+    return busy;
+}
+#endif
+
 bool iris_services_handle_frame(iris_runtime_t *runtime,
                                 const iris_decoded_frame_t *frame,
                                 uint64_t received_us)
@@ -1531,7 +1562,7 @@ bool iris_services_handle_frame(iris_runtime_t *runtime,
     const bool update_control = channel == ESP_IRIS_CHANNEL_SYSTEM_UPDATE &&
         (type == ESP_IRIS_SYSTEM_UPDATE_STATUS || type == ESP_IRIS_SYSTEM_UPDATE_CANCEL ||
          type == ESP_IRIS_SYSTEM_UPDATE_INVENTORY);
-    if (!runtime->data_link && channel != ESP_IRIS_CHANNEL_CONTROL &&
+    if (!iris_binary_wire(runtime) && channel != ESP_IRIS_CHANNEL_CONTROL &&
         !snapshot && !update_control &&
         !(channel == ESP_IRIS_CHANNEL_OTA &&
           (type == ESP_IRIS_OTA_STATUS || type == ESP_IRIS_OTA_CANCEL))) {
@@ -1539,7 +1570,7 @@ bool iris_services_handle_frame(iris_runtime_t *runtime,
                                channel, type);
         return true;
     }
-    if (runtime->data_link && s_data_cleanup_session != 0) {
+    if (iris_binary_wire(runtime) && s_data_cleanup_session != 0) {
         (void)iris_queue_error(runtime, frame->header.request_id, ESP_ERR_INVALID_STATE,
                                channel, type);
         return true;
@@ -1672,7 +1703,7 @@ bool iris_services_queue_next(iris_runtime_t *runtime)
         return false;
     }
     maybe_release_state(service_state(false));
-    if (runtime->data_link && iris_files_queue_next(runtime)) {
+    if (iris_binary_wire(runtime) && iris_files_queue_next(runtime)) {
         return true;
     }
     iris_service_state_t *state = service_state(false);
@@ -1682,7 +1713,7 @@ bool iris_services_queue_next(iris_runtime_t *runtime)
     const iris_runtime_t *peer = iris_peer_runtime(runtime);
     return ((!runtime->data_link || peer == NULL || !peer->hello_acked) &&
             queue_job_event(runtime, state)) ||
-           (runtime->data_link && queue_media(runtime, state));
+           (iris_binary_wire(runtime) && queue_media(runtime, state));
 }
 
 void iris_services_poll(iris_runtime_t *runtime)

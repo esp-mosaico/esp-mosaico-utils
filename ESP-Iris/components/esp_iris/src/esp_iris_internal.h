@@ -83,7 +83,21 @@ typedef struct {
     uint8_t data[IRIS_LOG_RECORD_DATA_MAX];
 } iris_log_record_t;
 
+typedef enum {
+    IRIS_CDC_CONSOLE,
+    IRIS_CDC_CONFIRM_DATA,
+    IRIS_CDC_BINARY,
+    IRIS_CDC_CONFIRM_CONSOLE,
+} iris_cdc_mode_t;
+
 typedef struct iris_runtime {
+#if CONFIG_ESP_IRIS_USB_CONSOLE_DATA_SWITCH
+    /* Worker-owned. The physical interface and peer never change. */
+    iris_cdc_mode_t cdc_mode;
+    bool cdc_pending_lf;
+    bool cdc_pong_pending;
+    int64_t cdc_deadline_us;
+#endif
     bool data_link;
     bool started;
     bool initializing;
@@ -178,6 +192,26 @@ typedef struct iris_runtime {
     uint8_t crash_failed_firmware_sha256[32];
     esp_err_t crash_state_error;
 } iris_runtime_t;
+
+static inline bool iris_binary_wire(const iris_runtime_t *runtime)
+{
+#if CONFIG_ESP_IRIS_USB_CONSOLE_DATA_SWITCH
+    if (runtime->cdc_mode == IRIS_CDC_BINARY ||
+        runtime->cdc_mode == IRIS_CDC_CONFIRM_DATA) return true;
+#endif
+    return runtime->data_link;
+}
+
+#if CONFIG_ESP_IRIS_USB_CONSOLE_DATA_SWITCH
+bool iris_services_switch_busy(void);
+bool iris_services_data_cleanup(void);
+bool iris_files_cleanup_pending(void);
+bool iris_files_busy(void);
+bool iris_usb_console_current(void);
+#if CONFIG_ESP_IRIS_SYSTEM_UPDATE
+bool iris_system_update_busy(void);
+#endif
+#endif
 
 
 /* Slow services own business bytes only. Protocol/session sequencing, framing

@@ -11,6 +11,7 @@ import pytest
 from iris_gateway.protocol import (
     MAX_PAYLOAD,
     MAX_WIRE_FRAME,
+    Capability,
     Channel,
     ControlType,
     Frame,
@@ -92,6 +93,24 @@ def test_python_codec_matches_normative_vectors() -> None:
         wire = bytes.fromhex(vector["wire_hex"])
         assert encode_frame(frame) == wire, vector["name"]
         assert decode_frame(wire[:-1]) == frame, vector["name"]
+
+
+def test_console_data_switch_wire_constants_and_vectors() -> None:
+    assert int(Capability.CONSOLE_DATA_SWITCH) == 1 << 21
+    assert [
+        int(ControlType.SWITCH_DATA),
+        int(ControlType.SWITCH_DATA_ACK),
+        int(ControlType.SWITCH_CONSOLE),
+        int(ControlType.SWITCH_CONSOLE_ACK),
+    ] == [27, 28, 29, 30]
+    vectors = json.loads(VECTORS.read_text())["vectors"]
+    switch_vectors = [vector for vector in vectors if vector["name"].startswith("switch_")]
+    assert len(switch_vectors) == 4
+    assert all(vector["payload_hex"] == "" for vector in switch_vectors)
+    frames = [decode_frame(bytes.fromhex(vector["wire_hex"])[:-1]) for vector in switch_vectors]
+    assert [frame.sequence for frame in frames] == [8, 9, 10, 11]
+    assert frames[0].request_id == frames[1].request_id
+    assert frames[2].request_id == frames[3].request_id
 
 
 def _mutate_plain(wire: bytes, offset: int, value: int) -> bytes:

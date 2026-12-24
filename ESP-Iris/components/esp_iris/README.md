@@ -46,7 +46,7 @@ Add the component to the application's `main/idf_component.yml`:
 
 ```yaml
 dependencies:
-  espressif/esp_iris: "^0.2.0"
+  espressif/esp_iris: "^0.3.0"
 ```
 
 Run `idf.py reconfigure` after changing managed dependencies. Component Manager
@@ -141,6 +141,7 @@ operations, storage, and troubleshooting.
 - Public device API, mDNS, and file-volume registration: [esp_iris.h](include/esp_iris.h)
 - Console integration: [esp_iris_console.h](include/esp_iris_console.h)
 - Wire security and service contracts: [protocol specification](protocol/spec.md)
+- CDC0 console/data mode switching is specified in the [protocol specification](protocol/spec.md).
 - TCP discovery example: [tcp_wifi](examples/tcp_wifi/README.md)
 - File-volume example: [file_transfer](examples/file_transfer/README.md)
 - Host ownership and security: [Gateway guide](tools/README.md#access-and-authentication)
@@ -157,6 +158,6 @@ operations, storage, and troubleshooting.
 
 ## Version and license
 
-This source tree targets ESP-Iris `0.2.0`. Device protocol and Gateway API 0.2
+This source tree targets ESP-Iris `0.3.0`. Device protocol and Gateway API 0.2
 are incompatible with 0.1 and must be upgraded together. ESP-Iris is licensed
 under [Apache-2.0](LICENSE).

@@ -146,6 +146,7 @@ static void executor_run_one(void)
         }
         const bool system_cancel = iris_system_update_cancel_pending();
         if (!abandoned && !ota_cancel && !cancel_pending && !system_cancel) {
+            if (cleaned) atomic_store(&s_session_cleanup, false);
             atomic_store(&s_executor.stage, cleaned ? IRIS_EXEC_IDLE : IRIS_EXEC_DONE);
             taskEXIT_CRITICAL(&s_services_lock);
             break;
@@ -249,6 +250,7 @@ static bool executor_abandon(iris_runtime_t *runtime, bool deinit)
     if (s_executor.work == NULL || s_executor.task == NULL) return false;
     taskENTER_CRITICAL(&s_services_lock);
     atomic_store(&s_executor.deinit, deinit || atomic_load(&s_executor.deinit));
+    atomic_store(&s_session_cleanup, true);
     atomic_store(&s_executor.abandoned, true);
     executor_request_ota_cancel();
     iris_system_update_cancel_all();

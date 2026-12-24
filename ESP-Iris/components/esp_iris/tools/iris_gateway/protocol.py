@@ -61,6 +61,7 @@ class Capability(enum.IntFlag):
     CRASH_LOOP = 1 << 18
     TASK_MEMORY = 1 << 19
     USB_PAIRING = 1 << 20
+    CONSOLE_DATA_SWITCH = 1 << 21
 
 
 class ControlType(enum.IntEnum):
@@ -84,6 +85,10 @@ class ControlType(enum.IntEnum):
     TASKS_RESPONSE = 0x18
     PAIRING_REQUEST = 0x19
     PAIRING_RESPONSE = 0x1A
+    SWITCH_DATA = 27
+    SWITCH_DATA_ACK = 28
+    SWITCH_CONSOLE = 29
+    SWITCH_CONSOLE_ACK = 30
     ERROR = 0x7F
 
 
