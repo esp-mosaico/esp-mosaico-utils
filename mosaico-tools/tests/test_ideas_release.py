@@ -332,6 +332,7 @@ def test_retry_after_seconds_and_date():
 def test_prebuilt_packaging_is_deterministic_and_preserves_display_bytes(tmp_path, category_id):
     from mosaico_cli.ideas_archive import package_project
     root, files, _ = upload()
+    root["project"]["summary"] = "中🙂" * 250
     if category_id is not None:
         root["project"]["category_id"] = category_id
     for name, raw in files.items():
@@ -451,6 +452,22 @@ def test_project_upload_does_not_require_account_lookup_or_cloud_app_id(server, 
     assert result["version"] == "1.0.0" and result["archive_sha256"] == hashlib.sha256(raw).hexdigest()
     args.create, args.update = False, result["public_id"]
     assert project_upload(args, None)["public_id"] == result["public_id"]
+
+
+@pytest.mark.parametrize("summary,valid", [("", True), ("中🙂" * 250, True), ("中🙂" * 250 + "字", False), (None, False), (123, False)])
+def test_summary_contract_in_author_and_release(summary, valid):
+    from jsonschema import Draft202012Validator
+    manifest, files, _ = upload()
+    manifest["project"]["summary"] = summary
+    files["manifest.json"] = encoded(manifest)
+    schema = json.loads((ROOT / "mosaico-tools/mosaico-ideas.schema.json").read_text())
+    errors = list(Draft202012Validator(schema["properties"]["project"]).iter_errors(manifest["project"]))
+    assert (not errors) == valid
+    if valid:
+        assert validate_release(archive(files)).manifest["project"]["summary"] == summary
+    else:
+        with pytest.raises(ContentError):
+            validate_release(archive(files))
 
 
 @pytest.mark.parametrize("category_id", [None, True, False, 0, -1, 1.5, "123", [], {}])

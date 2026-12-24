@@ -2,6 +2,7 @@
   "schema": "mosaico-ideas/release/1",
   "project": {
     "title": "Weather Station",
+    "summary": "Monitor local weather conditions on your device.",
     "category_id": 123,
     "boards": [],
     "tags": [
