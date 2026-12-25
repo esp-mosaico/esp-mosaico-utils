@@ -30,8 +30,9 @@ component: enable `CONFIG_MOSAICO_NAND_STORAGE_ENABLE`, mount `/nand` with
 checkout or revision as `esp-mosaico-bsp`. Its manifest selects the patched SPI
 NAND, Dhara and LittleFS components; any other LittleFS use in the application
 must take `joltwallet/littlefs` from that BSP revision. Vibe Mode shares this
-volume. Do not mount `bsp_nand_flash_init_blockdev()` or registry
-`spi_nand_flash`/`littlefs` yourself: LittleFS rejects a block count that
+volume; isolate application files under `/nand/<app_slug>/` so multiple Ideas
+and Vibe Mode do not collide. Do not mount `bsp_nand_flash_init_blockdev()` or
+registry `spi_nand_flash`/`littlefs` yourself: LittleFS rejects a block count that
 differs from its superblock, while the FTL capacity varies with Vibe Mode's
 bad-block reserve and the bad-block estimate, so such mounts fail on valid
 volumes. Call `mosaico_nand_storage_reclaim()` after committed changes once all
