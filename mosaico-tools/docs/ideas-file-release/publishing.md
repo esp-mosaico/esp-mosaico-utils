@@ -32,7 +32,7 @@ Keep this author configuration in the application directory:
 ```json
 {
   "schema": "mosaico-ideas/project-release/1",
-  "project": {"title": "Bilingual demo", "content_type": "software", "category_id": 123},
+  "project": {"title": "Bilingual demo", "summary": "An offline bilingual demonstration.", "content_type": "software", "category_id": 123},
   "firmware": "build/demo-system-update.irisfw",
   "website": {"readme": "website/readme.md", "covers": ["website/cover.png"]},
   "device": {
@@ -52,6 +52,9 @@ Keep this author configuration in the application directory:
 - Provide both `zh-CN` and `en` names and fonts; generated descriptions and
   icons may be omitted or empty, though supplied assets must still pass format
   and size checks.
+- `project.summary` is optional and may contain up to 500 Unicode code points.
+  Providing one is recommended; otherwise, the server may generate a truncated
+  summary from the description content. It is included in the ZIP.
 - Do not supply `categories` or `license`. Website paths are relative, and
   README-referenced images must appear in `resources` or `covers`.
 - See [mosaico-ideas.schema.json](../../mosaico-ideas.schema.json) for all

@@ -19,6 +19,7 @@ create or replace a draft through the Agent API. Upload success means a saved dr
 
 Follow the [metadata rules](references/metadata.md) and [configuration template](assets/mosaico-ideas.json).
 Preserve user content in existing configuration. Replace template titles, category ID, firmware paths, both language names and font paths with real values.
+Prefer a concise `project.summary` based on the application's actual behavior; if omitted, the server may generate a truncated summary from the description content.
 Before upload, fetch the target site's categories, select one matching `content_type` and put its integer ID in
 `project.category_id`; see the metadata rules. Do not supply legacy `categories` or `license` fields,
 or place account, project identity or APP codes in the upload ZIP.

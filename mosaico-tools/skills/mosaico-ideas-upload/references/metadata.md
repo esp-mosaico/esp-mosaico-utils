@@ -7,6 +7,7 @@ uses `esp-iris-system-update/0.2`. These manifests serve different purposes.
 | Input | Requirement |
 | --- | --- |
 | `project.title` | Actual application title, 1–200 characters |
+| `project.summary` | Optional website summary, at most 500 Unicode code points; recommended because the server may otherwise generate one by truncating the description content |
 | `project.content_type` | Optional `hardware` or `software`; cloud treats omission as software |
 | `project.category_id` | Required for upload: positive integer category ID from the target site; category must exist, be enabled and match content_type |
 | `project.boards` | Optional camera, ethernet, battery; at most two entries |

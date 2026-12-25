@@ -192,6 +192,7 @@ Packagers should fix order, timestamps and compression for reproducibility/retri
 | project field | Required | Limit |
 | --- | --- | --- |
 | title | Yes | 1–200 Unicode characters |
+| summary | No | Website project summary, 0–500 Unicode code points |
 | content_type | No | hardware/software; cloud defaults omission to software |
 | category_id | API optional; CLI upload required | Positive site-category ID, existing/enabled and matching content_type |
 | boards | No | ≤2 unique `camera/ethernet/battery` entries |
@@ -202,6 +203,11 @@ Packagers should fix order, timestamps and compression for reproducibility/retri
 | external_links[].platform | Yes | `github/oshwhub/makerworld/other` |
 
 No categories or license fields. Omitted optional arrays mean empty without rewriting originals to add defaults. boards denotes website expansion-board categories, not request board_id. Ordinary external hyperlinks are not package dependencies.
+
+When `project.summary` is present, the server should use its exact value as the
+website summary, including an empty string. Providing a summary is recommended:
+when omitted, the server may generate one by truncating the description content.
+It is part of the ZIP manifest, not a separate multipart field.
 
 Before packaging, GET target `/api/v1/categories?group=software` (hardware uses `group=hardware`,
 public without authentication), select by `name/name_en` and put integer `id` into author
