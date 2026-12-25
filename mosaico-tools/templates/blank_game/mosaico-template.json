@@ -24,6 +24,9 @@
   },
   "files": [
     {
+      "source": "AGENTS.md"
+    },
+    {
       "source": "CMakeLists.txt",
       "replacements": [
         {

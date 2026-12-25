@@ -1,6 +1,6 @@
 {
   "application_component_prefix": "app_",
-  "forbidden_apis": [],
+  "forbidden_apis": ["gets", "bsp_nand_flash_init_blockdev", "esp_ota_set_boot_partition"],
   "generated_checks": [],
   "compile_commands": "build/compile_commands.json"
 }
