@@ -100,6 +100,26 @@ Normal ESP-IDF applications integrate Mosaico builds and OTA support as follows:
      `CONFIG_ESPTOOLPY_FLASHMODE_VAL=1` in the effective configuration; do not
      override the generated flashing arguments.
 
+### Applications built with another ESP-IDF release
+
+The retained bootloader is built with the pinned ESP-IDF. On the ESP32-S31 its
+`rtc_clk_init()` powers the BBPLL down unless the USB-Serial-JTAG console is
+enabled, leaving the application to enable the PLLs it uses; applications built
+with the pinned ESP-IDF enable the BBPLL on demand.
+
+ESP-IDF v6.1.0 never enables the BBPLL on the ESP32-S31: its own bootloader
+leaves the PLL running. Started by the retained bootloader, such an application
+stops the first time a peripheral switches to a BBPLL-derived clock, for
+example a UART on `PLL_F80M`, until the watchdog resets the chip and the trial
+start returns to Vibe Mode.
+
+Build applications with the pinned ESP-IDF where possible. An application that
+must use another release powers the BBPLL up before any driver starts, for
+example from a constructor, with the register writes of the pinned ESP-IDF's
+`clk_ll_bbpll_enable()`; on a BBPLL that is already running they change
+nothing. One such implementation is the
+[XiaoTai launcher part](https://github.com/tangeai/xiaotai-esp32/blob/v0.5.5/sdk/parts/xiaotai_part_launcher/esp-idf/launcher.c#L22-L45).
+
 ## Optional ESP-GSP UI integration
 
 For applications using ESP-GSP and the MOSGSP resource format:
