@@ -10,6 +10,7 @@ create or replace a draft through the Agent API. Upload success means a saved dr
 
 ## Scope and entry points
 
+- This skill owns the **minimal CLI/protocol packaging and draft-upload flow** only. Consuming workspaces (such as `esp-mosaico-vibe`) may layer additional listing standards, repository audits, demo-video guidance, and pre-upload previews on top of it.
 - Use the consuming workspace's `mosaico.py` and pinned utils/ESP-Iris versions. This tools repository is not the application to upload.
 - If the user requests only metadata or packaging, finish locally. If upload is authorized, proceed directly; clarify only missing targets or required inputs.
 - Create with `--create`; replace using the cloud project's `public_id`. Never infer the target from a title, directory name or six-digit APP code.
