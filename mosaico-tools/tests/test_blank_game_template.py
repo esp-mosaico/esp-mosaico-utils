@@ -3,6 +3,7 @@ import csv
 import json
 from pathlib import Path
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -47,6 +48,7 @@ def test_blank_creation_uses_project_identity_without_example_assets(workspace, 
     result = json.loads(capsys.readouterr().out)
     project = Path(result["project"])
     assert result["status"] == "created"
+    assert "game sim --project" in result["preview_command"]
     assert "iris system-update" in result["install_command"]
     assert not (workspace / "board").exists()
     assert not (project / "assets_src").exists()
@@ -118,6 +120,13 @@ def test_example_selection_uses_registry_download(workspace, capsys, option, exa
     result = json.loads(capsys.readouterr().out)
     project = Path(result["project"])
     assert calls == [example]
+    build = shlex.split(result["build_command"])
+    assert build[2:5] == ["game", "build", "--project"]
+    assert Path(build[5]) == project and build[6:] == ["--target", "iris"]
+    install = shlex.split(result["install_command"])
+    assert install[2:5] == ["iris", "system-update", "--bundle"]
+    assert len(install) == 6 and Path(install[5]).name == "demo-system-update.irisfw"
+    assert not Path(install[5]).parent.exists()
     assert "project(demo VERSION" in (project / "CMakeLists.txt").read_text()
     assert (project / "LICENSE").read_text() == "example license\n"
     assert not (workspace / "board").exists()
@@ -173,3 +182,12 @@ def test_built_registry_example_creates_a_fresh_reconfigurable_project(workspace
         ["cmake", "-S", str(project), "-B", str(project / "build")], capture_output=True, text=True
     )
     assert rebuilt.returncode == 0, rebuilt.stdout + rebuilt.stderr
+
+
+def test_game_guidance_orders_steps_without_claiming_a_build_installs(workspace, capsys):
+    assert main(["--workspace", str(workspace), "game", "create", "demo",
+                 "--template", "sky-hop", "--dry-run"]) == 0
+    text = capsys.readouterr().out
+    assert text.index("Preview:") < text.index("Build firmware:") < text.index("Install (")
+    assert "Guide:" not in text
+    assert "iris system-update --bundle" in text

@@ -16,6 +16,7 @@ from .scaffold import finish_engine_project, initialize_project, project_destina
 from .project_defaults import management_files
 from .project_git import git_executable
 from .project_setup import print_setup
+from .template import shell_quote
 
 GAME_TEMPLATES = {"shooter": "raylib_shooter", "sky-hop": "sky_hop", "tower-defense": "tower_defense",
                   "last-zone": "last_zone_extraction", "living-worlds": "living_worlds",
@@ -53,6 +54,30 @@ def _cmake_literal(value):
     return "[" + marker + "[" + value + "]" + marker + "]"
 
 
+def _iris_wrapper_path(workspace, source):
+    # Source paths, including named examples in another Engine checkout, must
+    # never reuse each other's component-manager lock or build cache.
+    key = source.name + "-bmgr-" + hashlib.sha256(str(source).encode()).hexdigest()[:12]
+    return workspace.run_dir / "raylib-iris" / key / "project"
+
+
+def _print_game_creation(result, arguments):
+    if arguments.json:
+        print(json.dumps({"ok": True, **result}, ensure_ascii=False, sort_keys=True))
+        return
+    print(f"game: {result['status']}")
+    print(f"Project: {result['project']}")
+    guide = Path(result["project"]) / "README.md"
+    if guide.is_file():
+        print(f"Guide: {guide}")
+    if arguments.dry_run:
+        print("Planned steps after creation (dependencies not verified):")
+    print(f"Preview: {result['preview_command']}")
+    print(f"Build firmware: {result['build_command']}")
+    print(f"Install (after preview and build): {result['install_command']}")
+    print_setup(result, show_files=arguments.dry_run)
+
+
 def _iris_project(workspace, selected):
     """Wrap a user-owned native game or a named Engine example."""
     requested = Path(selected).expanduser()
@@ -72,10 +97,7 @@ def _iris_project(workspace, selected):
     if not re.fullmatch(r"[0-9]+(?:\.[0-9]+){0,3}", version):
         raise SelectionError(f"version.txt must contain a numeric CMake project version: {version_file}")
     template = workspace.tool_root / "templates" / "blank_game"
-    # Source paths, including named examples in another Engine checkout, must
-    # never reuse each other's component-manager lock or build cache.
-    key = name + "-bmgr-" + hashlib.sha256(str(source).encode()).hexdigest()[:12]
-    project = workspace.run_dir / "raylib-iris" / key / "project"
+    project = _iris_wrapper_path(workspace, source)
     project.mkdir(parents=True, exist_ok=True)
     (project / "CMakeLists.txt").write_text(IRIS_PROJECT_CMAKE.format(
         game=name, source=_cmake_literal(source.as_posix()), version=version,
@@ -185,10 +207,14 @@ def run(arguments, workspace):
                 result = {"project": str(destination), "template": arguments.template}
             result = finish_engine_project(workspace, destination, result, common, git, dry_run=arguments.dry_run)
             result["status"] = "dry_run" if arguments.dry_run else "created"
-            result["install_command"] = "python mosaico.py game build " + str(destination) + " --target iris"
-            print(json.dumps(result) if arguments.json else f"game: {result['status']}\nProject: {result['project']}\n{result['install_command']}")
-            if not arguments.json:
-                print_setup(result, show_files=arguments.dry_run)
+            path = shell_quote(str(destination))
+            bundle = _iris_wrapper_path(workspace, destination.resolve()) / "build" / (
+                destination.name + "-system-update.irisfw"
+            )
+            result["preview_command"] = "python mosaico.py game sim --project " + path
+            result["build_command"] = "python mosaico.py game build --project " + path + " --target iris"
+            result["install_command"] = "python mosaico.py iris system-update --bundle " + shell_quote(str(bundle))
+            _print_game_creation(result, arguments)
             return 0
         template = tools_root / "templates/blank_game/mosaico-template.json"
         if not template.is_file():
@@ -201,11 +227,8 @@ def run(arguments, workspace):
         if engine is None or (not arguments.dry_run and not all((engine / name).is_file() for name in ("idf_component.yml", "CMakeLists.txt"))):
             raise EnvironmentError("Initialize the configured Raylib Lite Engine dependency before creating a game.")
         result = initialize_project(replace(workspace, raylib_path=engine, init_template=template), arguments.name, dry_run=arguments.dry_run)
-        if arguments.json:
-            print(json.dumps({"ok": True, **result}, ensure_ascii=False, sort_keys=True))
-        else:
-            print(f"game: {result['status']}\nProject: {result['project']}\n{result['install_command']}")
-            print_setup(result, show_files=arguments.dry_run)
+        result["build_command"] = "python mosaico.py game build --project " + shell_quote(str(result["project"]))
+        _print_game_creation(result, arguments)
         return 0
 
     if arguments.project and arguments.project_path:

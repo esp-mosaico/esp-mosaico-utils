@@ -129,6 +129,11 @@ def initialize_project(
     if not dry_run:
         _write_project(project, root, files)
         initialize_git(project, git)
+    rel_project = shell_quote(project.relative_to(root).as_posix())
+    if template.parent.name == "blank_game":
+        preview_command = "python mosaico.py game sim --project " + rel_project
+    else:
+        preview_command = "python mosaico.py project sim --project " + rel_project + " --interactive"
     return {
         "command": "init",
         "status": "dry_run" if dry_run else "created",
@@ -137,7 +142,8 @@ def initialize_project(
         "template": str(template),
         "files": list(files),
         **setup_result(preserved, dry_run=dry_run),
-        "install_command": "python mosaico.py iris system-update --project " + shell_quote(project.relative_to(root).as_posix()),
+        "preview_command": preview_command,
+        "install_command": "python mosaico.py iris system-update --project " + rel_project,
     }
 
 

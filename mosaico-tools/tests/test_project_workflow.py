@@ -179,7 +179,9 @@ def test_init_dry_run_explains_workspace_followup_without_writing(make_workspace
     assert "init: dry_run" in output
     assert "Checks passed; no files were written." in output
     assert "From workspace: " + str(workspace.root) in output
-    assert "python mosaico.py iris system-update --project " in output
+    assert "Preview (after design & reconfigure): python mosaico.py project sim --project " in output
+    assert "Install (after preview): python mosaico.py iris system-update --project " in output
+    assert output.index("Preview") < output.index("Install (after preview)")
     assert not workspace.projects_dir.exists()
     assert workspace.config_path.read_bytes() == before
 

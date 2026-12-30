@@ -846,7 +846,13 @@ def _main(
             if arguments.dry_run:
                 print("Checks passed; no files were written.")
             print(f"From workspace: {workspace.root}")
-            print(result["install_command"])
+            guide = Path(result["project"]) / "README.md"
+            if guide.is_file():
+                print(f"Guide: {guide}")
+            if arguments.dry_run:
+                print("Planned steps after creation:")
+            print(f"Preview (after design & reconfigure): {result['preview_command']}")
+            print(f"Install (after preview): {result['install_command']}")
             print_setup(result)
         return 0
 
