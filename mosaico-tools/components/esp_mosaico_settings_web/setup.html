@@ -1,0 +1,52 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<html lang="zh-Hans">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#090a0b">
+<title>Mosaico · 应用与设备设置</title>
+<style>@MOSAICO_SETTINGS_CSS@</style>
+<main>
+<header>
+<div class="brand"><span class="logo" aria-hidden="true"><i></i><i></i><i></i><i></i></span>Mosaico</div>
+<span id="mode" hidden></span><button id="language">EN</button>
+</header>
+<h1 id="title">应用与设备设置</h1>
+<small id="peer" hidden></small>
+<p id="status" role="status" tabindex="-1">正在连接设备…</p>
+<div id="panel" hidden>
+<section id="appSettings">
+<div class="heading"><h2><svg id="keyIcon" hidden viewBox="0 0 24 24"><circle cx="8" cy="15" r="5"/><path d="M11.5 11.5 20 3m-4 4 3 3m-1-5 3 3"/></svg><span id="appTitle"></span></h2><span class="badge" id="configured"></span></div>
+<small id="appScope"></small>
+<div id="appFields"></div>
+<div class="row"><small id="fieldHint"></small><button id="remove" hidden></button></div>
+</section>
+<details id="systemSettings">
+<summary id="systemTitle"></summary>
+<p id="scope"></p>
+<section id="wifi" hidden>
+<div class="heading"><h2><svg viewBox="0 0 24 24"><path d="M2 8q10-8 20 0M5 12q7-6 14 0M8 16q4-4 8 0"/><circle cx="12" cy="19" r="1" fill="currentColor"/></svg>Wi-Fi</h2><span class="badge" id="optional"></span></div>
+<select id="nearby" aria-label="Wi-Fi"><option value="keep"></option><option value="manual"></option></select>
+<div id="network" hidden>
+<input id="ssid" aria-label="SSID" autocomplete="off" autocapitalize="none" spellcheck="false">
+<input id="password" type="password" autocomplete="off" aria-label="Wi-Fi password">
+</div>
+</section>
+<section class="row" id="languageSetting">
+<h2><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg><label id="label" for="locale"></label></h2>
+<select id="locale"><option value="keep"></option><option value="zh">简体中文</option><option value="en">English</option></select>
+</section>
+</details>
+<p id="privacy"></p>
+<details id="more" hidden><summary id="detailsTitle"></summary><small id="detailsText"></small></details>
+<footer><p id="warning" role="alert"></p><button id="save"></button></footer>
+</div>
+<section id="review" hidden><p></p><button id="cancel" hidden></button><button id="confirm" hidden></button></section>
+</main>
+<script>
+@MOSAICO_SETTINGS_JS@
+@MOSAICO_LAN_JS@
+@MOSAICO_SETUP_JS@
+@MOSAICO_APP_PROFILE@
+</script></html>

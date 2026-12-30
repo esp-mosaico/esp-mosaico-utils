@@ -120,3 +120,25 @@ Streaming build commands write full stdout/stderr bytes to a unique
 `stdout-*.log` in the run directory (`raw.log` links to it and tracks progress)
 while returning bounded 64 KiB diagnostic excerpts; sensitive output is never
 spooled.
+
+## Check a generated GSP application
+
+From this directory run `python tools/check_app.py --project PATH` on a trusted
+Hello-derived application with its original component layout. It compiles and
+executes the project's C code with a host compiler and fake platform services.
+Keep the matching tests/fixtures/template_contracts directory available.
+Startup checks include display and bundle failure. Custom startup dependencies
+need equivalent fixtures. Never report compilation failure as a pass.
+
+Add `--scenario PATH/interaction.json` for real controller callbacks, simulated
+time and observed text/visibility setters. For the unchanged starter use
+`[{"expect":{"count":"00"}},{"tap":"say_hello","expect":{"count":"01"}}]`.
+Each step dispatches one optional tap (scene callback), advances optional
+integer milliseconds (`ms`), then checks `expect` by scene binding name. Require
+at least one transition. Add cases for the intended app, including negative
+and boundary states. The same run exercises the template battery bindings
+through warning, countdown and cancellation. This helper supports C controllers
+using the starter event, text and visibility APIs. It cannot establish pixel
+output, physical cutoff or on-device timing. Also run the native simulator.
+
+For phone enrollment see the [trusted LAN example](examples/phone_setup/README.md).
