@@ -1,8 +1,8 @@
 {
   "schema": "mosaico-ideas/project-release/1",
-  "project": {"title": "", "content_type": "software", "category_id": null, "boards": [], "tags": [], "external_links": []},
+  "project": {"title": "", "content_type": "software", "boards": [], "tags": [], "external_links": []},
   "firmware": "build/app-system-update.irisfw",
-  "website": {"readme": "README.md", "covers": [], "resources": [], "attachments": []},
+  "website": {"readme": "website/README.md", "covers": [], "resources": [], "attachments": []},
   "device": {
     "default_locale": "zh-CN",
     "presentations": {

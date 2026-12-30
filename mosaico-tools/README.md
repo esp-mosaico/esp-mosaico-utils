@@ -121,6 +121,42 @@ Streaming build commands write full stdout/stderr bytes to a unique
 while returning bounded 64 KiB diagnostic excerpts; sensitive output is never
 spooled.
 
+## One-command release check in Vibe
+
+Use the Vibe launcher and a Python environment with requirements-ideas.txt:
+
+```sh
+python mosaico.py project release-check --project projects/my_app --output dist --json
+```
+
+The launcher supplies its trusted local audit tool. A standalone CLI without
+that adapter stops rather than skipping source checks. Use a built firmware
+and keep the expected SHA-256 with `--expect-sha256`. If the project lacks both
+author config and listing, the first run creates templates and stops. Use
+`--language en` to initialize in English. Fill them in, then rerun. A new
+subdirectory contains report.json and, when checks allow, release.zip and
+detail.html. Exit 2 means blocked, including missing category. Check the
+report for manual review even on exit 0. No build, account or transfer occurs.
+
+## Prepare a software listing offline
+
+From Vibe run `python mosaico.py project listing-init --project projects/my_app`
+to create an editable Chinese detail page, change notes and missing author
+configuration. Use `--language en` for English. New configurations use the
+selected language as their device default. Existing settings are preserved.
+Enter a numeric application version with or without one leading v. Keep the
+firmware manifest unchanged. Heading emphasis is allowed. Give a concrete
+return instruction alongside the Return to Vibe Mode label.
+Fill all sections and tables, supply fonts, icons, a 16:9 cover and two distinct
+480×480 app captures. Keep the declared paths aligned with the Markdown.
+
+Run `python mosaico.py project listing-preview dist/release.zip --output dist/detail.html`
+after packaging. The self-contained HTML uses only verified ZIP members.
+Existing output files are protected. Package and validate return a separate
+`listing.blockers` list. Software draft upload requires a complete listing
+and a valid category. The local format validator still accepts older packages.
+Check accuracy, licenses, screenshot provenance and video separately.
+
 ## Check a generated GSP application
 
 From this directory run `python tools/check_app.py --project PATH` on a trusted

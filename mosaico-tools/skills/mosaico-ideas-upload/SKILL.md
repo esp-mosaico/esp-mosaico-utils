@@ -8,14 +8,38 @@ description: "Prepare bilingual Mosaico Ideas release ZIPs, validate Iris firmwa
 Prepare `mosaico-ideas.json` in the consuming application repository, package one release ZIP offline, then
 create or replace a draft through the Agent API. Upload success means a saved draft only; review and publication happen on the website.
 
+## Vibe projects
+
+For an application with sources, use the Vibe launcher from the selected
+checkout: `python mosaico.py project release-check --project projects/my_app --output dist --json`.
+Use the reported starter or correct fixable issues, keep the same tested
+firmware digest, and rerun. Stop for missing assets, authorization, category
+or provenance. Never invent any of them. Return the new report and preview.
+Only use the individual operations below for narrower requests, existing
+immutable ZIPs or a separately authorized upload.
+
 ## Scope and entry points
 
+- This skill owns the **minimal CLI/protocol packaging and draft-upload flow** only. Consuming workspaces (such as `esp-mosaico-vibe`) may layer additional listing standards, repository audits, demo-video guidance, and pre-upload previews on top of it.
 - Use the consuming workspace's `mosaico.py` and pinned utils/ESP-Iris versions. This tools repository is not the application to upload.
 - If the user requests only metadata or packaging, finish locally. If upload is authorized, proceed directly; clarify only missing targets or required inputs.
 - Create with `--create`; replace using the cloud project's `public_id`. Never infer the target from a title, directory name or six-digit APP code.
 - This flow excludes device writes, review submission and publication. Do not call `iris system-update` for packaging.
 
 ## Prepare content
+
+To scaffold separately use `python mosaico.py project listing-init --project PATH`
+from Vibe. Chinese is the default, with `--language en` for English. A new
+device default follows that choice. Preserve existing device preferences.
+Supply actual steps for returning to Vibe Mode. Keep the eight generated sections, table headers and required rows. Fill the exact
+firmware version, real tested environment, source availability, rights and
+screenshot provenance. Preserve existing files. Supply a 16:9 first cover,
+two distinct 480×480 captures, both device icons and change notes.
+
+After packaging run `python mosaico.py project listing-preview RELEASE.zip --output detail.html`.
+Use a new filename. Check the actual HTML and the returned ZIP hash.
+Format validation alone does not clear listing.blockers. Resolve them before
+upload. Local validation stays available for older archives.
 
 Follow the [metadata rules](references/metadata.md) and [configuration template](assets/mosaico-ideas.json).
 Preserve user content in existing configuration. Replace template titles, category ID, firmware paths, both language names and font paths with real values.
@@ -52,3 +76,11 @@ APP ID, six-digit code and device-release identity are cloud-generated; a draft 
 Every explicit replacement sends PATCH; the latest valid upload replaces the unsubmitted draft. If the cloud rejects an already-published application version,
 report the error and have the author change the actual version and rebuild. Do not switch projects, fall back to create or edit the package version automatically.
 If the response is lost, inspect the website first; repeating create is not a recovery mechanism. Report actual validation and cloud outcomes at handoff.
+
+## Verify the return instructions
+
+For the current Mosaico bootloader, start powered off, hold Power to turn
+on and release when Vibe Mode appears. Holding AI while powering on is an
+alternative. Check the installed bootloader or a verified in-app exit before
+claiming device verification. An app update alone does not establish the
+installed bootloader version. Boot selects ROM download mode.

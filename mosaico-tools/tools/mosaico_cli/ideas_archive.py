@@ -9,6 +9,7 @@ import zipfile
 from .ideas_content import (ARCHIVE_BYTES, descriptor, encoded, image_check,
                             path_valid, require, strict_json, validate_paths)
 from .ideas_release import validate_release
+from .ideas_listing import listing_audit
 
 AUTHOR_SCHEMA = "mosaico-ideas/project-release/1"
 
@@ -117,6 +118,7 @@ def package_project(project, output, bundle=None):
             archive.writestr(info, files[name])
     raw = stream.getvalue()
     result = validate_release(raw)
+    listing = listing_audit(result)
     target = Path(output).resolve()
     target.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.NamedTemporaryFile(dir=target.parent, prefix=".ideas-", delete=False) as pending:
@@ -125,7 +127,7 @@ def package_project(project, output, bundle=None):
     try: temporary.replace(target)
     finally: temporary.unlink(missing_ok=True)
     return {"command": "project package", "package": str(target), "size": len(raw),
-            "sha256": result.archive_sha256, "version": result.firmware["release"], "files": len(files)}
+            "sha256": result.archive_sha256, "version": result.firmware["release"], "files": len(files), "listing": listing}
 
 
 def project_package(arguments, context):
@@ -137,4 +139,4 @@ def project_package(arguments, context):
 def project_validate(arguments, context):
     release = validate_release(Path(arguments.package).expanduser())
     return {"command": "project validate", "status": "valid", "sha256": release.archive_sha256,
-            "version": release.firmware["release"], "files": len(release.files)}
+            "version": release.firmware["release"], "files": len(release.files), "listing": listing_audit(release)}

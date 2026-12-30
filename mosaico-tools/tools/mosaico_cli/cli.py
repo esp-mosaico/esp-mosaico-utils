@@ -184,6 +184,26 @@ def build_parser() -> argparse.ArgumentParser:
     from .app_commands import add_commands
     add_commands(commands, project_commands)
 
+    check = project_commands.add_parser("release-check", help="Run the Vibe offline Ideas release checks")
+    check.set_defaults(command="project-release-check")
+    check.add_argument("--project", required=True, help="Existing application with a built .irisfw")
+    check.add_argument("--output", required=True, help="Parent directory for a new report and artifacts")
+    check.add_argument("--bundle", help="Explicit .irisfw override, relative to the project or absolute")
+    check.add_argument("--expect-sha256", help="Required digest when verifying a frozen firmware")
+    check.add_argument("--language", choices=("zh-CN", "en"), default="zh-CN",
+                       help="Language when creating missing starter files")
+    check.add_argument("--update", metavar="PUBLIC_ID", help="Preview replacement of an existing draft only")
+    check.add_argument("--release-kind", choices=("new", "major", "patch"))
+
+    listing = project_commands.add_parser("listing-init", help="Create editable Ideas listing files without overwriting")
+    listing.set_defaults(command="project-listing-init")
+    listing.add_argument("--project", required=True)
+    listing.add_argument("--language", choices=("zh-CN", "en"), default="zh-CN")
+    preview = project_commands.add_parser("listing-preview", help="Render an offline detail page from a validated ZIP")
+    preview.set_defaults(command="project-listing-preview")
+    preview.add_argument("package")
+    preview.add_argument("--output", required=True, help="New local HTML file")
+
     package_parser = project_commands.add_parser("package", help="Build and validate an immutable Ideas ZIP offline")
     package_parser.set_defaults(command="project-package")
     package_parser.add_argument("--project", help="Application directory containing mosaico-ideas.json")
@@ -753,6 +773,7 @@ def _main(
     argv: Sequence[str] | None = None,
     *,
     tool_root: Path | None = None,
+    release_tool: Path | None = None,
 ) -> int:
     raw = list(sys.argv[1:] if argv is None else argv)
     MosaicoArgumentParser.json_errors = "--json" in raw
@@ -807,11 +828,26 @@ def _main(
             _emit_error(error, arguments.json, arguments.verbose)
             return error.exit_code
 
-    if arguments.command in {"project-upload", "project-package", "project-validate"}:
+    if arguments.command == "project-release-check":
+        from .release_check import release_check
+        try:
+            result = release_check(arguments, workspace, release_tool)
+        except MosaicoError as error:
+            _emit_error(error, arguments.json, arguments.verbose)
+            return error.exit_code
+        print(json.dumps(result, ensure_ascii=False, indent=None if arguments.json else 2))
+        return 0 if result["ok"] else 2
+
+    if arguments.command in {"project-upload", "project-package", "project-validate",
+                             "project-listing-init", "project-listing-preview"}:
+        from .ideas_listing import project_listing_init
+        from .ideas_listing_preview import project_listing_preview
         from .ideas_archive import project_package, project_validate
         from .platform_upload import project_upload
         try:
-            handler = {"project-upload": project_upload, "project-package": project_package, "project-validate": project_validate}[arguments.command]
+            handler = {"project-upload": project_upload, "project-package": project_package,
+                       "project-validate": project_validate, "project-listing-init": project_listing_init,
+                       "project-listing-preview": project_listing_preview}[arguments.command]
             result = handler(arguments, RunContext(workspace, arguments.command, arguments.verbose, arguments.json))
         except MosaicoError as error:
             _emit_error(error, arguments.json, arguments.verbose)
@@ -1051,12 +1087,13 @@ def _project_command(arguments: Any, context: RunContext) -> int:
     return 0
 
 
-def main(argv: Sequence[str] | None = None, *, tool_root: Path | None = None) -> int:
+def main(argv: Sequence[str] | None = None, *, tool_root: Path | None = None,
+         release_tool: Path | None = None) -> int:
     from .session_runtime import CURRENT_SCOPE, SessionScope
     scope = SessionScope()
     token = CURRENT_SCOPE.set(scope)
     try:
-        result = _main(argv, tool_root=tool_root)
+        result = _main(argv, tool_root=tool_root, release_tool=release_tool)
     except KeyboardInterrupt:
         result = 130
     finally:

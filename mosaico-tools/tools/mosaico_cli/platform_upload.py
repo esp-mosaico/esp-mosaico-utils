@@ -70,6 +70,10 @@ def project_upload(arguments, context):
             "Uploading requires project.category_id. Fetch GET /api/v1/categories?group="
             + group + " from the selected server, choose an enabled category, set its integer id in "
             "mosaico-ideas.json, then run project package again.")
+    from .ideas_listing import listing_audit
+    blockers = listing_audit(release)["blockers"]
+    if blockers:
+        raise SelectionError("Fix the listing and repackage: " + " | ".join(blockers))
     server = server_url(arguments.server)
     client = ReleaseClient(server, credential(server), ca_file=arguments.ca_file)
     result = upload_archive(client, package, sha256=release.archive_sha256, update=arguments.update)
