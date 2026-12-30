@@ -57,12 +57,14 @@ Hello World does not start a Wi-Fi connection; use the loaded snapshot when
 adding a device networking component. An empty saved password means an open
 network; a missing password key means configuration is incomplete.
 
-For API keys, tokens and other shared strings, configure a custom key in
-Vibe Mode > Settings > Shared information and follow the example in
-[`app_config`](components/app_config/README.md). Default to this public read path
-for user-provisioned shared configuration. Keep secrets out of source and logs,
-and preserve NVS on errors. The PC backend does not access device configuration.
-[`AGENTS.md`](AGENTS.md) carries these conventions into generated projects.
+For ordinary cross-app strings (such as an agreed `city` or display unit),
+configure a custom key in Vibe Mode > Settings > Shared information and follow
+the example in [`app_config`](components/app_config/README.md). Keep personal
+API keys, service tokens and certificates out of shared information, source and
+logs; store them through the application's own dedicated setup flow and private
+storage, and preserve NVS on errors. The PC backend does not access device
+configuration. [`AGENTS.md`](AGENTS.md) carries these conventions into generated
+projects.
 
 When adding behavior, keep `main` as a composition root. Add cohesive `app_*`
 components only for independent responsibilities, declare public/private CMake
@@ -94,3 +96,45 @@ and setup instructions live in `tools/quality/`. See its README to enable hooks.
 The `tools/quality/policy.json` prefix rule checks local application component names.
 Architecture and API semantics also require code review; formatter/static-analysis
 success alone does not establish those contracts.
+
+## Application setup rules
+
+Define each field's purpose, owner, fallback and when changes take effect.
+For private credentials use an app-specific enrollment flow and storage with
+appropriate protection. A separate NVS namespace alone provides no encryption
+or access control. Do not expose secrets in source, chat, logs or host fixtures.
+
+Show only whether credentials are configured. Adding must not overwrite an
+existing value. Replace only an existing entry, preserve blank fields and
+confirm removal separately. Prefer hot reload, invalidate stale connections
+and explain any required restart. Check persistence separately from service
+access. After a failure keep the last working configuration and offer retry.
+
+For custom fields, see the selected Tools checkout's optional
+`esp_mosaico_settings` and `esp_mosaico_settings_web` components. The starter
+does not run a portal. Read system language with
+`mosaico_system_language_read()` on launch.
+
+### Device settings
+
+Offer a single Scan to configure action on the settings home screen when
+needed. The Wi-Fi page manages networks only. Follow system Wi-Fi, language,
+volume, brightness, timeout and haptics. For explicit device-wide edits use
+the typed API in `mosaico_system_settings.h` if supported, otherwise direct
+users to Vibe Mode. Never keep per-app copies. Keep personal keys and business
+preferences app-owned. See the selected Tools checkout's
+`components/esp_mosaico_app_recovery/SYSTEM_SETTINGS.md`.
+
+### Battery protection
+
+The device starts the Tools battery guard. It shows a low-charge notice
+and pauses interaction during the shutdown countdown. Follow system
+language for these messages. The default PC preview has no battery.
+See the selected Tools checkout's `components/esp_mosaico_battery_guard`
+for coordination with persistent writes. The notice font is a modified
+Droid Sans Fallback subset under Apache-2.0 (see NOTICE-Droid.txt).
+
+For a native Host check run `MOSAICO_BATTERY_PREVIEW=zh:cycle python mosaico.py project sim --project projects/my_app --interactive` from the workspace (replace the project path).
+Repeat with `en:cycle`. Tap during the warning, during countdown and after
+simulated charging. Only the countdown should block taps. Use `zh:critical`
+or `en:failed` to hold a screen. Scene-only previews do not run callbacks.

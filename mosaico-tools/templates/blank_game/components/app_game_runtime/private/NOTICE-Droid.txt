@@ -1,0 +1,7 @@
+Droid Sans Fallback 1.00c
+Digitized data copyright Google Corporation © 2006
+Copyright (c) 2005-2008, The Android Open Source Project
+Source: AOSP frameworks/base, android-4.4_r1, data/fonts/DroidSansFallbackFull.ttf
+SHA-256: 97320619b0f1ce4a7cda74cf064a0ce44ef3091287bc42755597e177cccf94c2
+Modified for the battery notices (subset or fixed-cell bitmap).
+Distributed under Apache-2.0, see LICENSE-Droid.txt.

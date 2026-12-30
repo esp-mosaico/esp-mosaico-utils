@@ -66,8 +66,20 @@ def test_blank_creation_uses_project_identity_without_example_assets(workspace, 
     assert 'project(my_snake VERSION' in (project / "CMakeLists.txt").read_text()
     assert 'ESP-Iris Mosaico my_snake' in (project / "sdkconfig.application.defaults").read_text()
     assert (project / "README.md").read_text().startswith("# my_snake\n")
+    assert (project / "AGENTS.md").read_text() == (TOOLS / "templates/blank_game/AGENTS.md").read_text()
+    assert "AGENTS.md" in result["files"]
+    policy = json.loads((project / "tools/quality/policy.json").read_text())
+    assert policy["forbidden_apis"] == [
+        "gets", "bsp_nand_flash_init_blockdev", "esp_ota_set_boot_partition",
+    ]
     import yaml
     manifest = yaml.safe_load((project / "main/idf_component.yml").read_text())
+    deps = manifest["dependencies"]
+    guard = project / "main" / deps["esp_mosaico_battery_guard"]["path"]
+    assert guard.resolve() == (TOOLS / "components/esp_mosaico_battery_guard").resolve()
+    assert (guard / "include/mosaico_battery_guard.h").is_file()
+    board = project / "main" / deps["esp-mosaico-bsp"]["override_path"]
+    assert board.resolve() == (workspace / "board/components/esp-mosaico-bsp").resolve()
     pin = json.loads((TOOLS / "raylib-toolchain.json").read_text())
     assert manifest["dependencies"][pin["component"]] == "==" + pin["version"]
     cmake = (project / "CMakeLists.txt").read_text()

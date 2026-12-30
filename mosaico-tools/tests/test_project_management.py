@@ -205,8 +205,10 @@ def test_builtin_layout_and_ignored_lockfile(workspace, template):
     assert run_git(project, "check-ignore", "dependencies.lock").stdout.strip() == "dependencies.lock"
     run_git(project, "add", ".")
     assert "dependencies.lock" not in run_git(project, "ls-files").stdout.splitlines()
+    assert (project / "AGENTS.md").read_bytes() == (selected.init_template.parent / "AGENTS.md").read_bytes()
+    assert (project / "README.md").is_file()
     if template == "hello_world":
-        for name in ("AGENTS.md", "components/app_config/CMakeLists.txt",
+        for name in ("components/app_config/CMakeLists.txt",
                      "components/app_config/README.md", "components/app_config/app_config.c",
                      "components/app_config/include/app_config.h"):
             assert (project / name).read_bytes() == (selected.init_template.parent / name).read_bytes()

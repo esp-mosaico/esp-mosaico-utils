@@ -73,7 +73,13 @@ def test_public_component_behavior(tmp_path, template, component, fixture, stub_
     command.extend([str(directory / (component + ".c")), str(FIXTURES / fixture), "-o", str(executable)])
     result = subprocess.run(command, capture_output=True, text=True, check=False)
     assert result.returncode == 0, result.stdout + result.stderr
-    subprocess.run([str(executable)], check=True, timeout=10)
+    env = os.environ.copy()
+    env.pop("MOSAICO_BATTERY_PREVIEW", None)
+    subprocess.run([str(executable)], check=True, timeout=10, env=env)
+    if stub_gsp:
+        for language in ("zh", "en"):
+            subprocess.run([str(executable)], check=True, timeout=10,
+                           env=dict(env, MOSAICO_BATTERY_PREVIEW=language + ":cycle"))
 
 
 @pytest.mark.parametrize("te_enabled", [0, 1])
@@ -121,7 +127,7 @@ def test_shared_configuration_and_device_startup(tmp_path):
     recovery = TOOLS / "components/esp_mosaico_app_recovery"
     executable = tmp_path / ("config.exe" if os.name == "nt" else "config")
     command = [compiler, "-std=c11", "-Wall", "-Wextra", "-Werror"]
-    for include in (tmp_path, FIXTURES, recovery / "include", TOOLS / "include",
+    for include in (tmp_path, FIXTURES, TOOLS / "components/esp_mosaico_battery_guard/include", recovery / "include", TOOLS / "include",
                     *(root / "components" / name / "include"
                       for name in ("app_config", "app_display", "app_hello"))):
         command.extend(["-I", str(include)])
@@ -133,3 +139,20 @@ def test_shared_configuration_and_device_startup(tmp_path):
     result = subprocess.run(command, capture_output=True, text=True, timeout=30, check=False)
     assert result.returncode == 0, result.stdout + result.stderr
     subprocess.run([str(executable)], check=True, timeout=10)
+
+
+def test_device_battery_notice_and_input_recovery(tmp_path):
+    """Run the device controller and real notice formatting against fake GSP."""
+    cc = shutil.which("cc") or shutil.which("gcc") or shutil.which("clang")
+    if not cc:
+        pytest.skip("C compiler required")
+    guard = TOOLS / "components/esp_mosaico_battery_guard"
+    hello = TEMPLATES / "hello_world/components/app_hello"
+    (tmp_path / "esp_err.h").write_text("#pragma once\ntypedef int esp_err_t;\n#define ESP_OK 0\n")
+    exe = tmp_path / "notice.exe"
+    subprocess.run([cc, "-std=c11", "-Wall", "-Wextra", "-Werror", "-DESP_PLATFORM",
+                    "-I", tmp_path, "-I", FIXTURES, "-I", hello / "include",
+                    "-I", guard / "include", "-I", TOOLS / "components/esp_mosaico_app_recovery/include",
+                    hello / "app_hello.c", guard / "policy.c", FIXTURES / "hello_contract.c",
+                    "-o", exe], check=True)
+    subprocess.run([exe], check=True, timeout=10)

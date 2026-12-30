@@ -24,6 +24,10 @@ typedef struct {
  * Returns ESP_GSP_OK or a GSP error; clears *out_handle on failure. */
 esp_gsp_err_t app_hello_create(esp_gsp_handle_t ui, app_hello_handle_t *out_handle);
 
+/** Call from the startup task after create. If true, keep polling every
+ * 200 ms in this same task for the controller lifetime (no GSP timer). */
+bool app_hello_poll_battery(app_hello_handle_t handle);
+
 /** Copy diagnostics to out_snapshot; both arguments must be non-NULL.
  * Call on the UI loop or after dispatch stops; this is not a cross-thread read.
  * Returns ESP_GSP_OK or ESP_GSP_ERR_INVALID_ARG; output unchanged on error. */

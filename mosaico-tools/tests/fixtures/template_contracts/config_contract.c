@@ -3,6 +3,7 @@
  * Only NVS storage, zeroization and unrelated platform/UI services are stubbed. */
 #include "config_sdk.h"
 #include "app_config.h"
+#include "mosaico_battery_guard.h"
 #include "app_display.h"
 #include "app_hello.h"
 #include "mosaico_shared.h"
@@ -101,9 +102,16 @@ void config_test_log(const char *tag, const char *format, ...)
 const char *esp_err_to_name(esp_err_t err) { (void)err; return "test error"; }
 esp_err_t nvs_flash_init(void) { return ESP_OK; }
 esp_err_t esp_iris_boot_probe(void) { return ESP_OK; }
+static bool guard_started, bundle_failed, display_failed;
+esp_err_t mosaico_battery_start(const mosaico_battery_config_t *config)
+{
+    assert(recovery_started && !config);
+    guard_started = true;
+    return ESP_OK;
+}
 void iris_ota_support_start(void) { recovery_started = true; }
-esp_err_t ui_bundle_open(esp_gsp_config_t *config) { (void)config; return ESP_OK; }
-esp_err_t app_display_init(esp_gsp_esp_lcd_config_t *display) { (void)display; return ESP_OK; }
+esp_err_t ui_bundle_open(esp_gsp_config_t *config) { (void)config; return bundle_failed ? ESP_FAIL : ESP_OK; }
+esp_err_t app_display_init(esp_gsp_esp_lcd_config_t *display) { (void)display; return display_failed ? ESP_FAIL : ESP_OK; }
 esp_err_t iris_screen_mirror_init(void) { return ESP_OK; }
 esp_err_t iris_screen_mirror_attach(esp_gsp_handle_t ui) { (void)ui; return ESP_OK; }
 
@@ -132,9 +140,9 @@ static void expect_startup(void)
 {
     logs[0] = 0;
     ui_starts = 0;
-    recovery_started = false;
+    guard_started = recovery_started = false;
     app_main();
-    assert(recovery_started && ui_starts == 1 && !handle_open);
+    assert(guard_started && recovery_started && ui_starts == 1 && !handle_open);
     if (saved_ssid && *saved_ssid) {
         assert(!strstr(logs, saved_ssid));
     }
@@ -164,6 +172,14 @@ static void expect_load(esp_err_t expected)
 
 int main(void)
 {
+    bundle_failed = true;
+    app_main();
+    assert(guard_started && !ui_starts);
+    guard_started = bundle_failed = false;
+    display_failed = true;
+    app_main();
+    assert(guard_started && !ui_starts);
+    display_failed = false;
     mosaico_language_t lang;
     assert(mosaico_system_language_read(&lang) != ESP_OK && lang == MOSAICO_LANGUAGE_UNSET);
     language = 1;

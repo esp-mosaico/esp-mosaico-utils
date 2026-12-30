@@ -81,6 +81,23 @@ def test_components_and_opt_in_forbidden_apis(project):
     assert "stage its CMakeLists" in run_check(project, "components").stderr
 
 
+@pytest.mark.parametrize("template", ["hello_world", "blank_game"])
+@pytest.mark.parametrize("api", ["bsp_nand_flash_init_blockdev", "esp_ota_set_boot_partition"])
+def test_builtin_template_policy_rejects_nand_and_ota_boot_apis(project, template, api):
+    policy = json.loads((TOOLS / "templates" / template / "tools/quality/policy.json").read_text())
+    assert policy["forbidden_apis"] == [
+        "gets", "bsp_nand_flash_init_blockdev", "esp_ota_set_boot_partition",
+    ]
+    (project / "tools/quality/policy.json").write_text(json.dumps(policy))
+    component = project / "components/app_demo"
+    component.mkdir(parents=True)
+    (component / "CMakeLists.txt").write_text('idf_component_register(SRCS "code.c")\n')
+    (component / "code.c").write_text(f"void f(void) {{ {api}(0); }}\n")
+    run_git(project, "add", ".")
+    result = run_check(project, "components")
+    assert result.returncode == 1 and f"forbidden API: {api}" in result.stderr
+
+
 def test_application_prefix_keeps_third_party_names_and_custom_templates_compatible(project):
     component = project / "components/my-component"
     vendor = project / "third_party/components/upstream-name"

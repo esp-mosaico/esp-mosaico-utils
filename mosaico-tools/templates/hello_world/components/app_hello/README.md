@@ -1,8 +1,12 @@
 # app_hello
 
 Owns the hello counter, celebration timer and GSP event callback. It is the same
-controller on device and Host. Depends only on the public ESP-GSP API and the
-bindings generated from `ui/main.json`; it never imports display, BSP or `main`.
+controller on device and Host. It uses public ESP-GSP APIs and the
+bindings generated from `ui/main.json`. On device a second timer renders the
+battery guard snapshot in the system language. If timer allocation fails,
+the startup task calls `app_hello_poll_battery()` until reboot. The modal
+suspends all actions and animation while shutdown is pending. Hardware access stays outside
+the controller.
 CMake generates the bundle for this component; generated bindings stay private.
 Authored scenes and fonts live in `ui/`. The optional desktop adapter and its
 standalone CMake entry live in `host/`. The ESP-IDF component registers only

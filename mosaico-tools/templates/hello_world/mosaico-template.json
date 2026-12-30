@@ -20,11 +20,24 @@
     "iris_root": {
       "base": "esp_iris",
       "path": "."
+    },
+    "battery_preview": {
+      "base": "utils",
+      "path": "mosaico-tools/components/esp_mosaico_battery_guard/include/mosaico_battery_preview.h"
     }
   },
   "files": [
     {
       "source": "AGENTS.md"
+    },
+    {
+      "source": "components/app_hello/ui/fonts/Battery.ttf"
+    },
+    {
+      "source": "components/app_hello/ui/fonts/NOTICE-Droid.txt"
+    },
+    {
+      "source": "components/app_hello/ui/fonts/LICENSE-Droid.txt"
     },
     {
       "source": "components/app_config/CMakeLists.txt"
@@ -65,7 +78,7 @@
         {
           "pattern": "projects/my_app",
           "replacement": "{{project_path|shell}}",
-          "count": 2
+          "count": 3
         },
         {
           "pattern": "^# ESP-Mosaico Hello World",
@@ -156,7 +169,13 @@
       "source": "components/app_hello/README.md"
     },
     {
-      "source": "components/app_hello/app_hello.c"
+      "source": "components/app_hello/app_hello.c",
+      "replacements": [
+        {
+          "pattern": "^#include \".*?/mosaico_battery_preview[.]h\"$",
+          "replacement": "#include \"{{battery_preview}}\""
+        }
+      ]
     },
     {
       "source": "components/app_hello/include/app_hello.h"
