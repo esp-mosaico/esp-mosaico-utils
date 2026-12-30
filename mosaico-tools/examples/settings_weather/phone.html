@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Weather · offline form preview</title>
+<style>@MOSAICO_SETTINGS_CSS@</style>
+<main>
+<h1>Weather</h1>
+<p>Local preview only. Use synthetic inputs. Nothing is sent or saved.</p>
+<section id="fields"></section>
+<button id="clear">Discard inputs</button>
+</main>
+<script>
+@MOSAICO_SETTINGS_JS@
+const fields = mosaicoFields(document.getElementById('fields'), [
+  {id:'city',label:'City'},
+  {id:'weather_token',label:'Weather access token',sensitive:true}
+]);
+document.getElementById('clear').onclick=()=>{
+  for(const field of fields.values())field.value='';
+};
+</script></html>

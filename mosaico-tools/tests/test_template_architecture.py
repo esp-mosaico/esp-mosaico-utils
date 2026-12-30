@@ -121,13 +121,13 @@ def test_shared_configuration_and_device_startup(tmp_path):
     recovery = TOOLS / "components/esp_mosaico_app_recovery"
     executable = tmp_path / ("config.exe" if os.name == "nt" else "config")
     command = [compiler, "-std=c11", "-Wall", "-Wextra", "-Werror"]
-    for include in (tmp_path, FIXTURES, recovery / "include",
+    for include in (tmp_path, FIXTURES, recovery / "include", TOOLS / "include",
                     *(root / "components" / name / "include"
                       for name in ("app_config", "app_display", "app_hello"))):
         command.extend(["-I", str(include)])
     command.extend([
         str(root / "components/app_config/app_config.c"),
-        str(root / "main/main.c"), str(recovery / "mosaico_shared.c"),
+        str(root / "main/main.c"), str(recovery / "mosaico_shared.c"), str(recovery / "mosaico_system_settings.c"),
         str(FIXTURES / "config_contract.c"), "-o", str(executable),
     ])
     result = subprocess.run(command, capture_output=True, text=True, timeout=30, check=False)
