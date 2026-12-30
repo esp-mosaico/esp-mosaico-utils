@@ -101,7 +101,7 @@ def project_destination(workspace: WorkspaceConfig, name: str) -> Path:
 
 
 def initialize_project(
-    workspace: WorkspaceConfig, name: str, *, dry_run: bool = False
+    workspace: WorkspaceConfig, name: str, *, dry_run: bool = False, phone_setup: bool = False
 ) -> dict[str, Any]:
     """Render an application, supplement management files and initialize Git."""
     try:
@@ -119,6 +119,9 @@ def initialize_project(
         if not template.is_file():
             raise EnvironmentError(f"workspace.init_template must name a template description JSON file: {template}")
         files = render_template(workspace, template, project, name)
+        if phone_setup:
+            from .phone_setup import enable
+            enable(files, workspace.tool_root, template, name)
         files, preserved = merge_management_files(files, management_files(workspace, project))
         git = git_executable()
     except (OSError, ValueError) as error:

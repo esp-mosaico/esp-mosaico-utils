@@ -1,0 +1,6 @@
+[
+  {"expect": {"setup_panel": false}},
+  {"tap": "setup_open", "expect": {"setup_panel": true, "setup_code": false}},
+  {"tap": "setup_accept", "expect": {"setup_hint": "Host demo: no live QR", "setup_code": false}},
+  {"tap": "setup_cancel", "expect": {"setup_panel": false}}
+]

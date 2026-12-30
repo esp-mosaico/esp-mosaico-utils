@@ -48,18 +48,17 @@ void app_main(void)
 
     esp_gsp_config_t config;
     const esp_err_t err = ui_bundle_open(&config);
-    if (err != ESP_OK) {
-        ESP_ERROR_CHECK_WITHOUT_ABORT(mosaico_battery_start(NULL));
-        ESP_LOGE(TAG, "GSP UI unavailable (0x%x); Recovery RPC remains active", err);
-        return;
-    }
     esp_gsp_esp_lcd_config_t display;
-    const esp_err_t display_err = app_display_init(&display);
-    // Let the touch adapter initialize the shared bus first. Even degraded
-    // startup with only Recovery RPC needs battery protection.
+    // Try touch/bus setup first when possible. Never return on a UI error
+    // before starting protection: Recovery can keep running without a display.
+    const esp_err_t display_err = err == ESP_OK ? app_display_init(&display) : err;
     const esp_err_t power_err = mosaico_battery_start(NULL);
     if (power_err != ESP_OK) {
         ESP_LOGE(TAG, "Battery guard unavailable (%s). Recovery RPC remains active", esp_err_to_name(power_err));
+        return;
+    }
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "GSP UI unavailable (%s); Recovery RPC remains active", esp_err_to_name(err));
         return;
     }
     if (display_err != ESP_OK) {

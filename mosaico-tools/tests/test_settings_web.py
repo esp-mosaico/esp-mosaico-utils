@@ -64,7 +64,8 @@ def test_portal_and_lankey_end_to_end_with_browser_bundle(tmp_path):
                    check=True, timeout=20)
 
 
-def test_device_enrollment_confirmation_and_private_storage(tmp_path):
+@pytest.mark.parametrize("worker", [False, True])
+def test_device_enrollment_confirmation_and_private_storage(tmp_path, worker):
     example = WEB.parents[1] / "examples/phone_setup"
     for name, text in {
         "esp_timer.h": "#include <cstdint>\nint64_t esp_timer_get_time();",
@@ -85,7 +86,16 @@ esp_err_t nvs_commit(int);
         path = tmp_path / name
         path.parent.mkdir(exist_ok=True)
         path.write_text(text + "\n")
-    exe = _build(tmp_path, "enrollment.cpp", "-I", example, "-I", FIXTURES / "portal",
+    extra = []
+    if worker:
+        for name in ("esp_event.h", "esp_netif.h", "esp_wifi.h", "freertos/FreeRTOS.h",
+                     "freertos/task.h", "src/libs/qrcode/qrcodegen.h"):
+            header = tmp_path / name
+            header.parent.mkdir(parents=True, exist_ok=True)
+            header.write_text('#include "worker_sdk.hpp"\n')
+        extra = ["-DWORKER_TEST", "-I", example / "starter", "-I", WEB.parent / "esp_mosaico_app_recovery/include",
+                 FIXTURES / "worker.cpp", example / "starter/app_phone.cpp"]
+    exe = _build(tmp_path, "enrollment.cpp", *extra, "-I", example, "-I", FIXTURES / "portal",
                  "-I", WEB.parent / "esp_mosaico_battery_guard/include")
     subprocess.run([exe], check=True, timeout=10)
 

@@ -245,6 +245,9 @@ def build_parser() -> argparse.ArgumentParser:
         help="New project name: 1-31 letters, digits or underscores, starting with a letter",
     )
     init_parser.add_argument(
+        "--phone-setup", action="store_true", help="Include opt-in trusted Wi-Fi service key enrollment"
+    )
+    init_parser.add_argument(
         "--dry-run", action="store_true", help="Validate and list files without writing"
     )
 
@@ -829,7 +832,7 @@ def _main(
     if arguments.command == "init":
         try:
             result = initialize_project(
-                workspace, arguments.name, dry_run=arguments.dry_run
+                workspace, arguments.name, dry_run=arguments.dry_run, phone_setup=arguments.phone_setup
             )
         except MosaicoError as error:
             _emit_error(error, arguments.json, arguments.verbose)

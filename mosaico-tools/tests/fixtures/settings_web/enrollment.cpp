@@ -3,11 +3,11 @@
 #include <cassert>
 #include <string>
 using namespace phone_setup;
-static int64_t now;
+int64_t now;
 static bool writing, busy, fail_commit;
-static int writes, stops;
+int writes, stops;
 static std::string persisted, staged;
-static mosaico_web::Portal *listener;
+mosaico_web::Portal *listener;
 
 int64_t esp_timer_get_time() { return now; }
 void esp_fill_random(void *p, size_t n) { memset(p, 42, n); }
@@ -22,7 +22,11 @@ esp_err_t nvs_open(const char *ns, int, int *h) {
   return ESP_OK;
 }
 void nvs_close(int) {}
-esp_err_t nvs_get_str(int, const char *, char *, size_t *length) {
+esp_err_t nvs_get_str(int, const char *, char *out, size_t *length) {
+  if (out) {
+    assert(*length > persisted.size());
+    memcpy(out, persisted.c_str(), persisted.size() + 1);
+  }
   *length = persisted.size() + 1;
   return persisted.empty() ? ESP_ERR_NVS_NOT_FOUND : ESP_OK;
 }
@@ -58,6 +62,7 @@ esp_err_t httpd_resp_sendstr(httpd_req_t *r, const char *text) {
 }
 esp_err_t httpd_resp_send_err(httpd_req_t *, httpd_err_code_t, const char *) { return ESP_FAIL; }
 
+#ifndef WORKER_TEST
 static char code[33];
 static void start() {
   const uint8_t ip[] = {192, 168, 1, 8};
@@ -103,3 +108,4 @@ int main() {
   assert(decide(Edit::Remove, true) && post("status") == "removed" && persisted.empty());
   assert(phone_setup::close() && stops == 7);
 }
+#endif

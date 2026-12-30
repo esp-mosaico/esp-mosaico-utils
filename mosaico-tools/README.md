@@ -141,4 +141,7 @@ through warning, countdown and cancellation. This helper supports C controllers
 using the starter event, text and visibility APIs. It cannot establish pixel
 output, physical cutoff or on-device timing. Also run the native simulator.
 
-For phone enrollment see the [trusted LAN example](examples/phone_setup/README.md).
+For a new Hello-based application with a private service key, use
+`python mosaico.py project init my_app --phone-setup` from Vibe. This option
+requires the bundled starter and disables remote screenshot capture to
+protect the QR. See the [trusted LAN example](examples/phone_setup/README.md).

@@ -117,28 +117,8 @@ def test_shared_configuration_and_device_startup(tmp_path):
         if os.environ.get("IRIS_REQUIRE_HOST_CC") == "1":
             pytest.fail("A native C compiler is required")
         pytest.skip("No native C compiler")
-    for name in ("esp_err.h", "nvs.h", "nvs_flash.h", "mbedtls/platform_util.h",
-                 "esp_gsp_esp_lcd.h", "esp_iris.h", "esp_log.h", "iris_ota_support.h",
-                 "iris_screen_mirror.h", "ui_bundle.h"):
-        header = tmp_path / name
-        header.parent.mkdir(parents=True, exist_ok=True)
-        header.write_text('#include "config_sdk.h"\n')
-    root = TEMPLATES / "hello_world"
-    recovery = TOOLS / "components/esp_mosaico_app_recovery"
-    executable = tmp_path / ("config.exe" if os.name == "nt" else "config")
-    command = [compiler, "-std=c11", "-Wall", "-Wextra", "-Werror"]
-    for include in (tmp_path, FIXTURES, TOOLS / "components/esp_mosaico_battery_guard/include", recovery / "include", TOOLS / "include",
-                    *(root / "components" / name / "include"
-                      for name in ("app_config", "app_display", "app_hello"))):
-        command.extend(["-I", str(include)])
-    command.extend([
-        str(root / "components/app_config/app_config.c"),
-        str(root / "main/main.c"), str(recovery / "mosaico_shared.c"), str(recovery / "mosaico_system_settings.c"),
-        str(FIXTURES / "config_contract.c"), "-o", str(executable),
-    ])
-    result = subprocess.run(command, capture_output=True, text=True, timeout=30, check=False)
-    assert result.returncode == 0, result.stdout + result.stderr
-    subprocess.run([str(executable)], check=True, timeout=10)
+    import runpy
+    runpy.run_path(str(TOOLS / "tools/check_app.py"))["startup"](compiler, TEMPLATES / "hello_world", tmp_path)
 
 
 def test_device_battery_notice_and_input_recovery(tmp_path):

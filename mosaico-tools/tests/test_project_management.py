@@ -568,3 +568,72 @@ def test_real_markdown_linebreaks_and_binary_assets(project):
     assert result.returncode == 0, result.stdout + result.stderr
     assert (project / "notes.md").read_bytes() == b"one  \ntwo\n"
     assert (project / "asset.bin").read_bytes() == b"\x00\xff\x01\r\n"
+
+
+def test_generated_application_contracts(workspace, tmp_path):
+    """Exercise generated code, including broken variants in disposable directories."""
+    if not any(shutil.which(cc) for cc in ("cc", "gcc", "clang")):
+        pytest.skip("Host compiler required")
+    selected = replace(workspace, init_template=TOOLS / "templates/hello_world/mosaico-template.json")
+    project = Path(initialize_project(selected, "probe")["project"])
+    command = [sys.executable, str(TOOLS / "tools/check_app.py"), "--project", str(project)]
+    scenario = tmp_path / "actions.json"
+
+    def check(*steps):
+        scenario.write_text(json.dumps(steps))
+        return subprocess.run(command + ["--scenario", str(scenario)], text=True,
+                              capture_output=True, timeout=60)
+
+    initial = {"expect": {"count": "00"}}
+    tap = {"tap": "say_hello", "expect": {"count": "01"}}
+    result = check(initial, tap, *([{"tap": "say_hello"}] * 99),
+                   {"ms": 3000, "expect": {"count": "00"}})
+    assert result.returncode == 0, result.stderr
+    assert check(initial, {"ms": 1000, "expect": {"count": "01"}}).returncode != 0
+    assert check(initial, {"ms": 1000, "expect": {"count": "00"}}).returncode != 0
+    controller = project / "components/app_hello/app_hello.c"
+    controller.write_text(controller.read_text().replace("state->count + 1", "state->count + 0"))
+    assert "Binding count" in check(initial, tap).stderr
+    entry = project / "main/main.c"
+    entry.write_text(entry.read_text().replace("const esp_err_t power_err =",
+                                               "if (display_err != ESP_OK) return;\n    const esp_err_t power_err ="))
+    failure = check(initial, tap)
+    assert failure.returncode != 0 and "PASS startup" not in failure.stdout
+
+
+def test_optional_phone_setup_isolated_and_interactive(workspace, tmp_path):
+    selected = replace(workspace, init_template=TOOLS / "templates/hello_world/mosaico-template.json")
+    with pytest.raises(EnvironmentError, match="bundled hello_world"):
+        initialize_project(workspace, "custom", phone_setup=True)
+    planned = initialize_project(selected, "daily", phone_setup=True, dry_run=True)
+    assert not Path(planned["project"]).exists()
+    created = initialize_project(selected, "daily", phone_setup=True)
+    assert created["files"] == planned["files"]
+    root = Path(created["project"])
+    default = Path(initialize_project(selected, "plain")["project"])
+    assert not (default / "components/app_phone").exists()
+    assert (root / "components/app_phone/profile.js").is_file()
+    assert (root / "components/app_phone/app_phone.cpp").is_file()
+    from PIL import Image
+    with Image.open(root / "components/app_hello/ui/setup.png") as image:
+        assert image.size == (294, 294) and image.mode == "RGB"
+    scene = json.loads((root / "components/app_hello/ui/main.json").read_bytes())
+    indices = {o.get("name"): i for i, o in enumerate(scene["objects"])}
+    assert indices["setup_panel"] < indices["battery_notice"] < indices["battery_modal"]
+    assert scene["objects"][indices["battery_text"]]["parent"] == indices["battery_notice"]
+    assert scene["objects"][indices["battery_critical_text"]]["parent"] == indices["battery_modal"]
+    if not any(shutil.which(cc) for cc in ("cc", "gcc", "clang")):
+        pytest.skip("Host compiler required")
+    subprocess.run([sys.executable, TOOLS / "tools/check_app.py", "--project", root,
+                    "--scenario", root / "phone_check.json"], check=True, timeout=60)
+    scenario = tmp_path / "probe.json"
+    scenario.write_text(json.dumps([
+        {"expect": {"setup_panel": False}},
+        {"tap": "setup_open", "expect": {"setup_panel": True}},
+        {"tap": "say_hello", "expect": {"count": "00"}},
+        {"tap": "setup_accept", "expect": {"setup_hint": "Host demo: no live QR"}},
+        {"tap": "setup_cancel", "expect": {"setup_panel": False}},
+        {"tap": "say_hello", "expect": {"count": "01"}},
+    ]))
+    subprocess.run([sys.executable, TOOLS / "tools/check_app.py", "--project", root,
+                    "--scenario", scenario], check=True, timeout=60)

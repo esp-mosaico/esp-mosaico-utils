@@ -14,9 +14,17 @@
 #include "../../../../components/esp_mosaico_battery_guard/include/mosaico_battery_preview.h"
 #endif
 
+#if __has_include("phone_ui.h")
+#include "phone_ui.h"
+#define HAS_PHONE_SETUP 1
+#endif
+
 /* Only this implementation can observe or mutate timer/animation state. */
 struct app_hello {
     esp_gsp_handle_t ui;
+#ifdef HAS_PHONE_SETUP
+    phone_ui_t phone;
+#endif
     uint32_t count;
     void *timer;
 #ifndef ESP_PLATFORM
@@ -100,6 +108,9 @@ static void battery_tick(esp_gsp_handle_t ui, void *ctx)
         state->elapsed_ms += 200;
     }
 #endif
+#ifdef HAS_PHONE_SETUP
+    phone_poll(ui, &state->phone, state->chinese);
+#endif
     remember_error(state, show_battery(state));
 }
 
@@ -149,6 +160,13 @@ static void say_hello(esp_gsp_handle_t ui, const esp_gsp_event_t *event,
     if (blocked(state)) {
         return;
     }
+#ifdef HAS_PHONE_SETUP
+#ifdef ESP_PLATFORM
+    // Without a UI timer the setup screen cannot safely poll on the render thread.
+    if (!state->battery_timer && gsp_hello_event_is_setup_open(event)) return;
+#endif
+    if (phone_event(ui, event, &state->phone, state->chinese)) return;
+#endif
     if (!gsp_hello_event_is_say_hello(event) || state->timer) {
         return;
     }
@@ -201,6 +219,13 @@ esp_gsp_err_t app_hello_create(esp_gsp_handle_t ui, app_hello_handle_t *out_hand
     for (unsigned i = 0; i < CONFETTI_FRAMES; ++i) {
         remember_error(state, confetti_visible[i](ui, i == 0));
     }
+#ifdef HAS_PHONE_SETUP
+    remember_error(state, gsp_hello_setup_entry_set_text(ui, state->chinese ? "设置" : "Setup"));
+    remember_error(state, gsp_hello_setup_panel_set_visible(ui, false));
+#ifdef ESP_PLATFORM
+    remember_error(state, gsp_hello_setup_qr_canvas_set_draw_cb(ui, phone_draw, NULL));
+#endif
+#endif
     esp_gsp_err_t err = state->last_error;
     if (err == ESP_GSP_OK) {
         /* Publish only a fully initialized context; dispatch may start now. */

@@ -102,10 +102,11 @@ void config_test_log(const char *tag, const char *format, ...)
 const char *esp_err_to_name(esp_err_t err) { (void)err; return "test error"; }
 esp_err_t nvs_flash_init(void) { return ESP_OK; }
 esp_err_t esp_iris_boot_probe(void) { return ESP_OK; }
-static bool guard_started, bundle_failed, display_failed;
+static bool guard_started, guard_failed, bundle_failed, display_failed;
 esp_err_t mosaico_battery_start(const mosaico_battery_config_t *config)
 {
-    assert(recovery_started && !config);
+    assert(recovery_started && !guard_started && !config);
+    if (guard_failed) return ESP_FAIL;
     guard_started = true;
     return ESP_OK;
 }
@@ -128,7 +129,7 @@ esp_err_t esp_gsp_esp_lcd_start(const esp_gsp_config_t *config,
 esp_gsp_err_t app_hello_create(esp_gsp_handle_t ui, app_hello_handle_t *out)
 {
     (void)ui;
-    assert(recovery_started);
+    assert(recovery_started && guard_started);
     *out = NULL;
     ++ui_starts;
     return ESP_GSP_OK;
@@ -172,6 +173,10 @@ static void expect_load(esp_err_t expected)
 
 int main(void)
 {
+    guard_failed = true;
+    app_main();
+    assert(recovery_started && !ui_starts);
+    guard_failed = false;
     bundle_failed = true;
     app_main();
     assert(guard_started && !ui_starts);

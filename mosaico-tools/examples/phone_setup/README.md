@@ -4,6 +4,21 @@ Start with a connected station and an explicit setup action. This example pairs
 the shared bilingual phone page with a single pending service key edit. It does
 not start Wi-Fi, authenticate HTTP pages, or contact a provider.
 
+## New applications
+
+For a new Hello-derived GSP application, from the selected Vibe checkout run
+`python mosaico.py project init daily_line --phone-setup`. This includes a
+dedicated connection worker, Setup control, trusted LAN consent, local QR
+canvas and a separate on-device save/remove decision. Reuse the generated
+component instead of following the manual port instructions below. See
+`components/app_phone/README.md` in the generated app. This opt-in starter
+does not register the remote screen mirror. The ordinary starter is unchanged.
+
+Run the generated navigation scenario with the selected Utils
+`tools/check_app.py --project projects/daily_line --scenario projects/daily_line/phone_check.json`
+from Vibe, prefixing the script path with `submodule/esp-mosaico-utils/mosaico-tools/`.
+The host deliberately has no live device QR. Check the phone protocol separately below.
+
 ## Offline exercise
 
 From mosaico-tools on Linux, use Python 3.10+, cryptography, CMake 3.17+, a
