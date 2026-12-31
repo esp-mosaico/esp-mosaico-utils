@@ -157,3 +157,69 @@ def test_media_may_be_different_from_copy(tmp_path):
     check_media(tmp_path, dict(covers=["cover.png"], resources=["home.png"]), result)
     assert any("expected en" in w for w in result["review"])
     assert any("movie.mp4" in w for w in result["review"])
+
+
+def scoped(root, scope, *before, plan_only=False):
+    from mosaico_cli.cli import build_parser
+    from mosaico_cli.locale_plan import project_locale_check
+
+    cmd = ["project", "locale-check", "--project", str(root), "--scope", scope]
+    for locale in before:
+        cmd.extend(["--original-locale", locale])
+    if plan_only:
+        cmd.append("--plan-only")
+    context = SimpleNamespace(workspace=SimpleNamespace(root=root, recovery_project=root / "recovery"))
+    return project_locale_check(build_parser().parse_args(cmd), context)
+
+
+@pytest.mark.parametrize("scope", ["port", "rebuild", "ui-redesign"])
+def test_existing_idea_preserves_source_and_target_and_adds_bilingual_ui(tmp_path, scope):
+    (tmp_path / "CMakeLists.txt").write_text("project(existing)")
+    original = plan(tmp_path)
+    raw = (tmp_path / PLAN).read_bytes()
+    result = scoped(tmp_path, scope, "fr-ca", "ES", "es", plan_only=True)
+    assert result["ok"] and result["plan_only"]
+    assert result["target_locales"] == ["fr-CA", "es", "en", "zh-CN"]
+    assert (tmp_path / PLAN).read_bytes() == raw
+    assert not (tmp_path / EVIDENCE).exists()
+
+    missing = scoped(tmp_path, scope, "fr-CA", "es")
+    assert not missing["ok"]
+    assert "fr-CA" in missing["blockers"][0] and "zh-CN" in missing["blockers"][0]
+    original["app_locales"] = result["target_locales"]
+    (tmp_path / PLAN).write_text(json.dumps(original))
+    with pytest.raises(SelectionError, match="locale-evidence"):
+        scoped(tmp_path, scope, "fr-CA", "es")
+    languages = {}
+    for index, locale in enumerate(original["app_locales"]):
+        screens = [f"{locale}-{i}.png" for i in range(2)]
+        for i, path in enumerate(screens):
+            Image.new("RGB", (480, 480), (index, i, 8)).save(tmp_path / path)
+        languages[locale] = dict(source="simulator", screens=screens, layout_ok=True, text_free=True)
+    (tmp_path / EVIDENCE).write_text(json.dumps({"languages": languages}))
+    checked = scoped(tmp_path, scope, "fr-CA", "es")
+    assert checked["ok"] and set(checked["screens"]) == set(original["app_locales"])
+    assert checked["plan"]["default_locale"] == "es"
+
+
+@pytest.mark.parametrize("scope", ["minor", "release-only"])
+def test_scoped_maintenance_keeps_single_language_and_no_plan(tmp_path, scope):
+    (tmp_path / "CMakeLists.txt").write_text("project(existing)")
+    original = {"CMakeLists.txt": b"project(existing)"}
+    for dry in (True, False):
+        result = scoped(tmp_path, scope, "es", plan_only=dry)
+        assert result["ok"] and result["target_locales"] == ["es"]
+        assert {f.name: f.read_bytes() for f in tmp_path.iterdir()} == original
+    plan(tmp_path)
+    added = scoped(tmp_path, scope, "es")
+    assert not added["ok"] and "added: en" in added["blockers"][0]
+    removed = scoped(tmp_path, scope, "es", "en", "fr")
+    assert not removed["ok"] and "fr" in removed["blockers"][0]
+
+
+def test_scoped_legacy_port_reports_missing_plan(tmp_path):
+    (tmp_path / "CMakeLists.txt").write_text("project(existing)")
+    result = scoped(tmp_path, "port", "zh-CN", plan_only=True)
+    assert result["target_locales"] == ["zh-CN", "en"]
+    assert not scoped(tmp_path, "port", "zh-CN")["ok"]
+    assert not (tmp_path / PLAN).exists()

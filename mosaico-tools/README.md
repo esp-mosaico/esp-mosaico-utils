@@ -194,3 +194,11 @@ Use `publication_locale` for all listing text and `media_locale` for assets.
 A third-language request defaults to a single English listing. Older plans
 without a media locale inherit the original requested tag for media.
 The CLI never adds a third launcher locale or a language field to the upload.
+
+For existing applications use `project locale-check --project PATH --scope port
+--original-locale es --plan-only --json` before editing. Repeat the original
+language option for every source and target language. The read-only target
+includes all original languages plus zh-CN and en for `port`, `rebuild`
+(full reimplementation) and `ui-redesign`. For `minor` and `release-only`
+preserve the original set. Repeat without `--plan-only` for acceptance.
+The task scope is independent of the publication version and is never persisted.

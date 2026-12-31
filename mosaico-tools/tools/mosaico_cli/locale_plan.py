@@ -12,6 +12,9 @@ from .ideas_content import digest, require, strict_json
 
 PLAN = "mosaico-locales.json"
 EVIDENCE = "locale-evidence.json"
+EXPANSION_SCOPES = ("port", "rebuild", "ui-redesign")
+EXISTING_SCOPES = (*EXPANSION_SCOPES, "minor", "release-only")
+
 # BCP 47 language, optional script/region and variants. No paths or extensions.
 _TAG = re.compile(r"[a-z]{2,8}(?:-[a-z]{4})?(?:-(?:[a-z]{2}|[0-9]{3}))?(?:-(?:[a-z0-9]{5,8}|[0-9][a-z0-9]{3}))*", re.I | re.ASCII)
 
@@ -212,10 +215,52 @@ def check_media(root, site, result):
                                     "Recapture or explain the actual UI language.")
 
 
+def _scope_check(plan, scope, original, plan_only):
+    """Compare the current plan with a pre-edit inventory, never modify the project."""
+    require(scope in EXISTING_SCOPES, "Select --scope for an existing Idea")
+    current = plan["app_locales"] if plan else []
+    before = list(dict.fromkeys(tag(value) for value in original))
+    expand = scope in EXPANSION_SCOPES
+    target = list(before or current)
+    if expand:
+        target = list(dict.fromkeys([*target, *current, "zh-CN", "en"]))
+    result = dict(scope=scope, original_locales=before, target_locales=target,
+                  plan_only=plan_only, blockers=[], review=[])
+    if not before:
+        result["review"].append("No original UI inventory supplied. Verify the source languages before editing.")
+    if plan_only:
+        return result
+    if plan is None:
+        if expand:
+            result["blockers"].append(f"Record the approved UI languages in {PLAN} before acceptance.")
+        else:
+            result["review"].append("No locale plan. Preserve the existing UI and verify it manually.")
+        return result
+    missing = [locale for locale in target if locale not in current]
+    if missing:
+        result["blockers"].append("Missing required UI languages: " + ", ".join(missing))
+    if not expand and before:
+        added = [locale for locale in current if locale not in before]
+        if added:
+            result["blockers"].append("Unexpected UI languages added: " + ", ".join(added))
+    return result
+
+
 def project_locale_check(args, context):
     from .project import resolve_project
     project = resolve_project(context.workspace, args.project, Path.cwd()).resolve()
     plan = load_plan(project)
-    require(plan is not None, f"Confirm the design and create {PLAN} first.")
-    report = acceptance(project, plan)
+    scope = getattr(args, "scope", None)
+    original = getattr(args, "original_locale", [])
+    plan_only = getattr(args, "plan_only", False)
+    if scope:
+        report = _scope_check(plan, scope, original, plan_only)
+        if plan and not plan_only and not report["blockers"]:
+            evidence = acceptance(project, plan)
+            evidence["review"] = report["review"] + evidence["review"]
+            report.update(evidence)
+    else:
+        require(not original and not plan_only, "Use --scope with --original-locale or --plan-only")
+        require(plan is not None, f"Confirm the design and create {PLAN} first.")
+        report = acceptance(project, plan)
     return {"command": "project locale-check", "ok": not report["blockers"], **report}

@@ -184,9 +184,16 @@ def build_parser() -> argparse.ArgumentParser:
     from .app_commands import add_commands
     add_commands(commands, project_commands)
 
+    from .locale_plan import EXISTING_SCOPES
     locales = project_commands.add_parser("locale-check", help="Verify local language evidence before release")
     locales.set_defaults(command="project-locale-check")
     locales.add_argument("--project", required=True)
+    locales.add_argument("--scope", choices=EXISTING_SCOPES,
+                         help="Current work on an existing app, independent of release version")
+    locales.add_argument("--original-locale", action="append", default=[], metavar="TAG",
+                         help="UI language supported before the change (repeat for every language)")
+    locales.add_argument("--plan-only", action="store_true",
+                         help="Report target languages without changing files or checking runtime evidence")
 
     check = project_commands.add_parser("release-check", help="Run the Vibe offline Ideas release checks")
     check.set_defaults(command="project-release-check")

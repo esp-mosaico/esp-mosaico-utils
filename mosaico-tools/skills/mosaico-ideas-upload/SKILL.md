@@ -87,7 +87,10 @@ installed bootloader version. Boot selects ROM download mode.
 
 ## Carry the design through release
 
-Read `mosaico-locales.json` and `locale-evidence.json` at the app root.
+Read `mosaico-locales.json` and `locale-evidence.json` if present. A release-only
+task never adds app languages or changes startup and fallback preferences.
+Do not retrofit a language plan onto a legacy app to publish it. Keep both
+launcher presentations even for a single-language application.
 Use one language for title (except brand names), summary, all eight standard
 sections, captions and changelog. Use `publication_locale` (zh-CN or en).
 For other audiences use English copy by default. Do not append a duplicate
@@ -101,7 +104,6 @@ UI support. Never simulate translation by replacing text in screenshots.
 Never present unverified languages as tested. Refresh stale captions and
 credits after recapture. Disclose system overlays with narrower coverage.
 Run `project locale-check` for planned apps, then `project release-check`.
-Keep device/zh-CN and
-device/en only. Never upload the local plan or evidence as manifest fields.
+Keep device/zh-CN and device/en only. Never upload the local plan or evidence as manifest fields.
 Review mismatches and check the final ZIP preview. Do not change an existing
 app's languages during a release-only task.
