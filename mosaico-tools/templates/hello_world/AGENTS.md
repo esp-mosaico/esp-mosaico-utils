@@ -72,6 +72,13 @@ Declare CMake dependencies explicitly and run focused behavior checks. Device
 operations use the consuming workspace's `mosaico.py`; preserve credentials,
 identity and user data.
 
+### Settings entry
+
+During design keep any established entry. For a new utility prefer a gear
+inside the top-right safe area. Put app language in Settings by default.
+A language-only app can use a compact sheet. Verify Back restores the
+previous state. Avoid empty menus and unneeded network setup.
+
 ### Device settings
 
 Offer a single Scan to configure action on the settings home screen when

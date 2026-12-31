@@ -115,6 +115,13 @@ For custom fields, see the selected Tools checkout's optional
 does not run a portal. Read system language with
 `mosaico_system_language_read()` on launch.
 
+### Settings entry
+
+During design keep any established entry. For a new utility prefer a gear
+inside the top-right safe area. Put app language in Settings by default.
+A language-only app can use a compact sheet. Verify Back restores the
+previous state. Avoid empty menus and unneeded network setup.
+
 ### Device settings
 
 Offer a single Scan to configure action on the settings home screen when

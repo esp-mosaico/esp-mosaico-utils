@@ -9,6 +9,10 @@ lifecycle, rendering and JSON. `main` selects the adapter and does not hold
 gameplay state. Use synthetic states in the host simulator. Leave offline games
 independent of Wi-Fi and configuration servers.
 
+Keep existing settings navigation. Otherwise put editable options and app
+language under Pause → Settings or the main menu, away from gameplay inputs.
+On Back keep the game paused and preserve progress. Omit empty menus.
+
 For online features, use a device adapter to read Vibe Mode Wi-Fi through
 `mosaico_shared_get()`. Use ordinary shared text only by explicit agreement.
 Do not write system NVS directly or duplicate saved network credentials.

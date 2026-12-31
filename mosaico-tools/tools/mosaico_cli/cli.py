@@ -185,6 +185,10 @@ def build_parser() -> argparse.ArgumentParser:
     add_commands(commands, project_commands)
 
     from .locale_plan import EXISTING_SCOPES
+    from .settings_plan import add_settings_plan
+
+    add_settings_plan(project_commands)
+
     locales = project_commands.add_parser("locale-check", help="Verify local language evidence before release")
     locales.set_defaults(command="project-locale-check")
     locales.add_argument("--project", required=True)
@@ -851,14 +855,17 @@ def _main(
         return 0 if result["ok"] else 2
 
     if arguments.command in {"project-upload", "project-package", "project-validate",
-                             "project-listing-init", "project-listing-preview", "project-locale-check"}:
+                             "project-listing-init", "project-listing-preview", "project-locale-check",
+                             "project-settings-plan"}:
+        from .settings_plan import settings_plan
         from .locale_plan import project_locale_check
         from .ideas_listing import project_listing_init
         from .ideas_listing_preview import project_listing_preview
         from .ideas_archive import project_package, project_validate
         from .platform_upload import project_upload
         try:
-            handler = {"project-locale-check": project_locale_check, "project-upload": project_upload, "project-package": project_package,
+            handler = {"project-settings-plan": settings_plan, "project-locale-check": project_locale_check,
+                       "project-upload": project_upload, "project-package": project_package,
                        "project-validate": project_validate, "project-listing-init": project_listing_init,
                        "project-listing-preview": project_listing_preview}[arguments.command]
             result = handler(arguments, RunContext(workspace, arguments.command, arguments.verbose, arguments.json))

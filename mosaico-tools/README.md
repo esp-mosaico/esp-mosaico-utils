@@ -202,3 +202,15 @@ includes all original languages plus zh-CN and en for `port`, `rebuild`
 (full reimplementation) and `ui-redesign`. For `minor` and `release-only`
 preserve the original set. Repeat without `--plan-only` for acceptance.
 The task scope is independent of the publication version and is never persisted.
+
+### Settings entry planning
+
+`python mosaico.py project settings-plan --app-type utility --json` returns
+design advice without writing files. Pick utility, clock, fullscreen, game,
+camera or minimal. New text-bearing designs default to Chinese and English.
+Use `--project PATH` for the current locale plan or repeat `--locale` for the
+approved set. Inspect existing navigation and pass `--existing-entry` to keep
+it. Use `--text-free` for a UI without text, `--has-settings` for preferences
+beyond language, `--phone-setup` when enrollment is needed, and
+`--gesture-conflict` to avoid gesture shortcuts. This is a planning aid only.
+It does not modify a project, add a service or require a new release field.

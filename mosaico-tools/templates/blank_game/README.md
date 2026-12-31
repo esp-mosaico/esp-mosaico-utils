@@ -7,6 +7,9 @@ ESP-Mosaico Board and supplies touch, Iris and first-frame health handling.
 
 ## Optional settings
 
+For new controls prefer Pause → Settings or Main menu → Settings, including
+app language. Preserve established navigation and restore progress on Back.
+
 Keep offline play available without configuration. For an online leaderboard,
 read Vibe Mode Wi-Fi through `mosaico_shared_get()` in a device adapter. Use
 `WIFI_STORAGE_RAM` and handle missing credentials without erasing NVS. Only
