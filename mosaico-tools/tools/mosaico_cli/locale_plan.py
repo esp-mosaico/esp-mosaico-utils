@@ -4,7 +4,7 @@ from __future__ import annotations
 from functools import lru_cache
 import io
 import json
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 import re
 
 from .errors import SelectionError
@@ -106,7 +106,7 @@ def _scene_fonts(root):
     """Include literal labels and explicit charsets even if omitted from the evidence."""
     fonts = {}
     for path in root.glob("components/*/ui/main.json"):
-        rel = path.relative_to(root)
+        rel = PurePosixPath(path.relative_to(root).as_posix())
         data = _read(root, str(rel), 2 * 1024 * 1024)
         scene = strict_json(data, limit=2 * 1024 * 1024, path=str(rel))
         if not isinstance(scene, dict) or not isinstance(scene.get("objects"), list):

@@ -97,6 +97,7 @@ def test_wrong_workspace_before_output(local):
 def test_bundle_and_inspection_errors(local, monkeypatch):
     project, tool, args = local
     monkeypatch.setenv("HOME", str(project))
+    monkeypatch.setenv("USERPROFILE", str(project))
     args.bundle = "~/tested.irisfw"
     (project / "mosaico-ideas.json").write_text('{"firmware":"other.irisfw"}')
     calls = []

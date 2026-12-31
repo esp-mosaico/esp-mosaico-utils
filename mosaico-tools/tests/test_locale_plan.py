@@ -1,6 +1,6 @@
 """Project-local agreements must not expand the release/1 device contract."""
 import json
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 import sys
 from types import SimpleNamespace
 
@@ -123,6 +123,31 @@ def test_literal_gsp_glyphs_checked_even_if_omitted_from_evidence(tmp_path):
     (tmp_path / EVIDENCE).write_text('{"languages": {}}')
     result = acceptance(tmp_path, obj)
     assert any("U+4E2D" in b for b in result["blockers"])
+
+
+def test_scene_and_font_paths_use_forward_slashes_on_windows(monkeypatch):
+    from mosaico_cli import locale_plan
+
+    class WindowsProject(PureWindowsPath):
+        def glob(self, pattern):
+            assert pattern == "components/*/ui/main.json"
+            yield self / "components" / "my app" / "ui" / "main.json"
+
+    root = WindowsProject(r"D:\Projects\Example")
+    paths = []
+
+    def read(project, name, limit):
+        assert project == root
+        paths.append(name)
+        return json.dumps({"font": "fonts/base.ttf", "objects": [
+            {"text": "A"}, {"text": "B", "font": "fonts/bold.otf"}]}).encode()
+
+    monkeypatch.setattr(locale_plan, "_read", read)
+    fonts = locale_plan._scene_fonts(root)
+    assert paths == ["components/my app/ui/main.json"]
+    assert fonts == {"components/my app/ui/fonts/base.ttf": "A",
+                     "components/my app/ui/fonts/bold.otf": "B"}
+
 
 def test_legacy_plan_preserves_requested_media_and_file(tmp_path):
     obj = plan(tmp_path)
