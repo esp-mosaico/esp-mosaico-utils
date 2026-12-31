@@ -7,6 +7,7 @@ from pathlib import Path
 import re
 
 from .errors import SelectionError
+from .locale_plan import listing_strings, publication, template_locale
 from .ideas_content import digest, require
 
 ASSETS = Path(__file__).resolve().parents[2] / "skills/mosaico-ideas-upload/assets"
@@ -23,10 +24,12 @@ def project_listing_init(args, context):
     require(not folder.is_symlink(), "Refusing linked website directory")
     config = root / "mosaico-ideas.json"
     target = folder / "README.md"
-    files = {target: template(args.language)}
+    plan, requested = publication(root, args.language)
+    base = template_locale(requested)
+    files = {target: template(base)}
     if not config.exists():
         data = json.loads((ASSETS / config.name).read_bytes())
-        data["device"]["default_locale"] = args.language
+        data["device"]["default_locale"] = base
         for view in data["device"]["presentations"].values():
             view["icon"] = "device/icon.png"
         data["firmware"] = f"build/{root.name}-system-update.irisfw"
@@ -44,7 +47,7 @@ def project_listing_init(args, context):
     notes = folder / "CHANGELOG.md"
     require(not notes.exists() or notes.is_file(), "Invalid changelog destination")
     if not notes.exists():
-        files[notes] = "{{本次更新}}\n" if args.language == "zh-CN" else "{{What's new}}\n"
+        files[notes] = listing_strings()["zh_rules"]["changelog"] if base == "zh-CN" else "{{What's new}}\n"
     paths = [folder, folder / "covers", folder / "resources"]
     for path in [*files, *paths, notes]:
         require(not path.is_symlink(), "Refusing linked listing destination", str(path))
@@ -57,7 +60,9 @@ def project_listing_init(args, context):
                 output.write(content)
     except OSError as exc:
         raise SelectionError(f"Cannot initialize listing: {exc}") from exc
-    return dict(command="project listing-init", files=[str(f) for f in files], language=args.language)
+    return dict(command="project listing-init", files=[str(f) for f in files], language=requested,
+                template_locale=base, publication_locale=base,
+                media_locale=plan["media_locale"] if plan else requested)
 
 
 def markdown():
@@ -86,7 +91,7 @@ def _unfinished(tokens):
         if token.type != "inline":
             continue
         text = _inline(token, prose=True)
-        if re.search(r"{{[^{}]*}}|待填写", text):
+        if re.search(r"{{[^{}]*}}", text) or listing_strings()["zh_rules"]["placeholder"] in text:
             return True
         # A product name such as Todo List is not a field awaiting completion.
         if tokens[i-1].type != "heading_open" and re.search(
@@ -97,7 +102,8 @@ def _unfinished(tokens):
 
 def _return_steps(paragraphs):
     for paragraph in paragraphs:
-        match = re.search(r"(?:返回|return to)\s*vibe mode", paragraph, re.I)
+        ret = re.escape(listing_strings()["zh_rules"]["return_label"])
+        match = re.search(rf"(?:{ret}|return to)\s*vibe mode", paragraph, re.I)
         if not match:
             continue
         before, after = paragraph[:match.start()], paragraph[match.end():]
@@ -150,13 +156,16 @@ def audit_text(text, changes, version=None):
         errors.append("Replace listing or changelog placeholders")
     if not re.sub(r"<!--.*?-->", "", changes, flags=re.S).strip():
         errors.append("Missing release changelog")
+    if len(actual) > 1 and not (schema.keys() & (actual.keys() - {"#"})):
+        errors.append("Unrecognized listing headings. Use the Chinese or English standard sections and tables. "
+                      "For other languages use the English standard template.")
     for name, rule in schema.items():
         title = rule["titles"][0] if name != "#" else "title and introduction"
         part = actual.get(name)
         if not part or len(part["titles"]) != 1 or not part["titles"][0]:
             errors.append(f"Missing or duplicate section: {title}")
             continue
-        if name in ("快速上手与操作", "getting started and controls"):
+        if name in (listing_strings()["zh_rules"]["controls"], "getting started and controls"):
             if not _return_steps(part["text"]):
                 errors.append("Describe how to return to Vibe Mode")
         if not rule["tables"]:
@@ -172,7 +181,7 @@ def audit_text(text, changes, version=None):
             cells = next((r for r in table[1:] if r and r[0] == row[0]), None)
             if not cells or len(cells) != len(header) or not all(cells):
                 errors.append(f"Missing or incomplete table row: {row[0]}")
-            elif version and row[0] in ("应用版本", "application version"):
+            elif version and row[0] in (listing_strings()["zh_rules"]["version"], "application version"):
                 expected = bare_version(version)
                 if bare_version(cells[1].strip(" *`")) != expected.casefold():
                     errors.append(f"Application version cell must contain only {expected} or v{expected}")

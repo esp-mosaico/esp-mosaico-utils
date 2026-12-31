@@ -13,7 +13,8 @@ from types import SimpleNamespace
 from .errors import MosaicoError, SelectionError
 from .ideas_archive import project_validate, read_source, source_path
 from .ideas_content import require, strict_json
-from .ideas_listing import project_listing_init
+from .ideas_listing import project_listing_init, sections, template
+from .locale_plan import acceptance, check_media, publication, template_locale
 from .ideas_listing_preview import project_listing_preview
 from .project import resolve_project
 from .platform_upload import public_id
@@ -89,6 +90,7 @@ def release_check(args, workspace, tool):
 
     def pipeline():
         nonlocal stage
+        plan, locale = publication(project, args.language)
         config = project / "mosaico-ideas.json"
         website = project / "website"
         existing = website.is_dir() and any(p.name.casefold() == "readme.md" for p in website.iterdir())
@@ -112,6 +114,23 @@ def release_check(args, workspace, tool):
                 block(stage, "Match website.readme to the existing README filename including case.", "edit_and_rerun")
                 return
             record(stage, {"config": str(config)})
+            if plan or locale != template_locale(locale):
+                stage = "localization"
+                result = acceptance(project, plan) if plan else {"blockers": [], "review": []}
+                result["publication_locale"] = template_locale(locale)
+                result["media_locale"] = plan["media_locale"] if plan else locale
+                if plan and isinstance(site, dict):
+                    check_media(project, site, result)
+                page_name = site.get("readme") if isinstance(site, dict) else None
+                body = sections(read_source(source_path(project, page_name)).decode("utf-8"))
+                base = template_locale(locale)
+                if not (sections(template(base)).keys() & (body.keys() - {"#"})):
+                    result["blockers"].append(f"Use the {base} listing template for {locale}.")
+                record(stage, result)
+                for message in result["blockers"]:
+                    block(stage, message, "edit_and_rerun")
+                if result["blockers"]:
+                    return
             stage = "audit-repo"
             override = project / Path(args.bundle).expanduser() if args.bundle else None
             flags = ["--bundle", str(override)] if override else []
@@ -166,7 +185,7 @@ def release_check(args, workspace, tool):
     except (KeyError, TypeError) as exc:
         block(stage, f"Invalid input or incompatible release adapter: {exc}", "verify_input")
     except (MosaicoError, OSError, ValueError, ImportError, subprocess.TimeoutExpired) as exc:
-        action = {"inspect-fw": "verify_input"}.get(stage, "diagnose_and_rerun")
+        action = {"inspect-fw": "verify_input", "localization": "edit_and_rerun"}.get(stage, "diagnose_and_rerun")
         block(stage, str(exc), action)
     report["next_steps"] = {
         "edit_and_rerun": "Correct the listed author fields using the selected template. Rerun with the same firmware.",

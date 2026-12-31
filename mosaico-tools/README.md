@@ -181,3 +181,16 @@ For a new Hello-based application with a private service key, use
 `python mosaico.py project init my_app --phone-setup` from Vibe. This option
 requires the bundled starter and disables remote screenshot capture to
 protect the QR. See the [trusted LAN example](examples/phone_setup/README.md).
+
+### Local UI language checks
+
+Keep the agreed design, app, default, fallback and listing locales in the
+application's `mosaico-locales.json`. For planned apps, record actual 480×480
+captures, UI font repertoires and verification in `locale-evidence.json`.
+Run `python mosaico.py project locale-check --project projects/my_app --json`
+before release-check. Only the workspace consumes these two files. Neither
+changes the release/1 schema. See Vibe `docs/localization.md` for both formats.
+Use `publication_locale` for all listing text and `media_locale` for assets.
+A third-language request defaults to a single English listing. Older plans
+without a media locale inherit the original requested tag for media.
+The CLI never adds a third launcher locale or a language field to the upload.

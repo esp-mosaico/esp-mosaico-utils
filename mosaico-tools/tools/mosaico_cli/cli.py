@@ -184,21 +184,26 @@ def build_parser() -> argparse.ArgumentParser:
     from .app_commands import add_commands
     add_commands(commands, project_commands)
 
+    locales = project_commands.add_parser("locale-check", help="Verify local language evidence before release")
+    locales.set_defaults(command="project-locale-check")
+    locales.add_argument("--project", required=True)
+
     check = project_commands.add_parser("release-check", help="Run the Vibe offline Ideas release checks")
     check.set_defaults(command="project-release-check")
     check.add_argument("--project", required=True, help="Existing application with a built .irisfw")
     check.add_argument("--output", required=True, help="Parent directory for a new report and artifacts")
     check.add_argument("--bundle", help="Explicit .irisfw override, relative to the project or absolute")
     check.add_argument("--expect-sha256", help="Required digest when verifying a frozen firmware")
-    check.add_argument("--language", choices=("zh-CN", "en"), default="zh-CN",
-                       help="Language when creating missing starter files")
+    check.add_argument("--language", metavar="LOCALE",
+                       help="Listing language. Other languages use the English template. Respect the project plan.")
     check.add_argument("--update", metavar="PUBLIC_ID", help="Preview replacement of an existing draft only")
     check.add_argument("--release-kind", choices=("new", "major", "patch"))
 
     listing = project_commands.add_parser("listing-init", help="Create editable Ideas listing files without overwriting")
     listing.set_defaults(command="project-listing-init")
     listing.add_argument("--project", required=True)
-    listing.add_argument("--language", choices=("zh-CN", "en"), default="zh-CN")
+    listing.add_argument("--language", metavar="LOCALE",
+                         help="Listing language (zh-CN or en). Other languages use the English template.")
     preview = project_commands.add_parser("listing-preview", help="Render an offline detail page from a validated ZIP")
     preview.set_defaults(command="project-listing-preview")
     preview.add_argument("package")
@@ -839,13 +844,14 @@ def _main(
         return 0 if result["ok"] else 2
 
     if arguments.command in {"project-upload", "project-package", "project-validate",
-                             "project-listing-init", "project-listing-preview"}:
+                             "project-listing-init", "project-listing-preview", "project-locale-check"}:
+        from .locale_plan import project_locale_check
         from .ideas_listing import project_listing_init
         from .ideas_listing_preview import project_listing_preview
         from .ideas_archive import project_package, project_validate
         from .platform_upload import project_upload
         try:
-            handler = {"project-upload": project_upload, "project-package": project_package,
+            handler = {"project-locale-check": project_locale_check, "project-upload": project_upload, "project-package": project_package,
                        "project-validate": project_validate, "project-listing-init": project_listing_init,
                        "project-listing-preview": project_listing_preview}[arguments.command]
             result = handler(arguments, RunContext(workspace, arguments.command, arguments.verbose, arguments.json))
@@ -856,7 +862,7 @@ def _main(
             print(json.dumps({"ok": True, **result}, ensure_ascii=False, sort_keys=True))
         else:
             print(json.dumps(result, ensure_ascii=False, indent=2))
-        return 0
+        return 0 if result.get("ok", True) else 2
 
     if arguments.command in {"session", "device"}:
         try:

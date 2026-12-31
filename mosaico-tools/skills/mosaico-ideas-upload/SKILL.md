@@ -29,7 +29,7 @@ immutable ZIPs or a separately authorized upload.
 ## Prepare content
 
 To scaffold separately use `python mosaico.py project listing-init --project PATH`
-from Vibe. Chinese is the default, with `--language en` for English. A new
+from Vibe. With no locale plan, Chinese is the default and `--language en` selects English. A new
 device default follows that choice. Preserve existing device preferences.
 Supply actual steps for returning to Vibe Mode. Keep the eight generated sections, table headers and required rows. Fill the exact
 firmware version, real tested environment, source availability, rights and
@@ -84,3 +84,24 @@ on and release when Vibe Mode appears. Holding AI while powering on is an
 alternative. Check the installed bootloader or a verified in-app exit before
 claiming device verification. An app update alone does not establish the
 installed bootloader version. Boot selects ROM download mode.
+
+## Carry the design through release
+
+Read `mosaico-locales.json` and `locale-evidence.json` at the app root.
+Use one language for title (except brand names), summary, all eight standard
+sections, captions and changelog. Use `publication_locale` (zh-CN or en).
+For other audiences use English copy by default. Do not append a duplicate
+translation. Preserve existing content on updates and flag conflicts.
+
+Use `media_locale` independently for artwork, authentic UI captures and
+single-language video. Prefer minimal cover text. For example, an English
+listing can show Spanish UI with English captions identifying Spanish.
+Record actual per-file languages in `media_locales`. Explain any limited
+UI support. Never simulate translation by replacing text in screenshots.
+Never present unverified languages as tested. Refresh stale captions and
+credits after recapture. Disclose system overlays with narrower coverage.
+Run `project locale-check` for planned apps, then `project release-check`.
+Keep device/zh-CN and
+device/en only. Never upload the local plan or evidence as manifest fields.
+Review mismatches and check the final ZIP preview. Do not change an existing
+app's languages during a release-only task.
