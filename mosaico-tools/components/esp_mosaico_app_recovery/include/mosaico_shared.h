@@ -13,6 +13,8 @@ extern "C" {
  * ESP_ERR_NVS_NOT_FOUND; insufficient capacity returns ESP_ERR_NVS_INVALID_LENGTH.
  * Task context only. This never writes, erases, logs or caches the value.
  * Shared information is common to all Ideas and is cleared by factory reset.
+ * Custom keys are for non-secret shared strings; keep app API keys, tokens and
+ * certificates in app-private storage.
  */
 esp_err_t mosaico_shared_get(const char *key, char *value, size_t capacity);
 

@@ -101,7 +101,7 @@ def project_destination(workspace: WorkspaceConfig, name: str) -> Path:
 
 
 def initialize_project(
-    workspace: WorkspaceConfig, name: str, *, dry_run: bool = False
+    workspace: WorkspaceConfig, name: str, *, dry_run: bool = False, phone_setup: bool = False
 ) -> dict[str, Any]:
     """Render an application, supplement management files and initialize Git."""
     try:
@@ -119,6 +119,9 @@ def initialize_project(
         if not template.is_file():
             raise EnvironmentError(f"workspace.init_template must name a template description JSON file: {template}")
         files = render_template(workspace, template, project, name)
+        if phone_setup:
+            from .phone_setup import enable
+            enable(files, workspace.tool_root, template, name)
         files, preserved = merge_management_files(files, management_files(workspace, project))
         git = git_executable()
     except (OSError, ValueError) as error:
@@ -129,6 +132,11 @@ def initialize_project(
     if not dry_run:
         _write_project(project, root, files)
         initialize_git(project, git)
+    rel_project = shell_quote(project.relative_to(root).as_posix())
+    if template.parent.name == "blank_game":
+        preview_command = "python mosaico.py game sim --project " + rel_project
+    else:
+        preview_command = "python mosaico.py project sim --project " + rel_project + " --interactive"
     return {
         "command": "init",
         "status": "dry_run" if dry_run else "created",
@@ -137,7 +145,8 @@ def initialize_project(
         "template": str(template),
         "files": list(files),
         **setup_result(preserved, dry_run=dry_run),
-        "install_command": "python mosaico.py iris system-update --project " + shell_quote(project.relative_to(root).as_posix()),
+        "preview_command": preview_command,
+        "install_command": "python mosaico.py iris system-update --project " + rel_project,
     }
 
 

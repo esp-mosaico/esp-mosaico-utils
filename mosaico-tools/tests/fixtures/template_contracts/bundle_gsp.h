@@ -10,3 +10,7 @@ esp_gsp_err_t gsp_hello_confetti_2_set_visible(esp_gsp_handle_t, bool);
 esp_gsp_err_t gsp_hello_confetti_3_set_visible(esp_gsp_handle_t, bool);
 esp_gsp_err_t gsp_hello_confetti_4_set_visible(esp_gsp_handle_t, bool);
 esp_gsp_err_t gsp_hello_confetti_5_set_visible(esp_gsp_handle_t, bool);
+esp_gsp_err_t gsp_hello_battery_notice_set_visible(esp_gsp_handle_t, bool);
+esp_gsp_err_t gsp_hello_battery_text_set_text(esp_gsp_handle_t, const char *);
+esp_gsp_err_t gsp_hello_battery_modal_set_visible(esp_gsp_handle_t, bool);
+esp_gsp_err_t gsp_hello_battery_critical_text_set_text(esp_gsp_handle_t, const char *);

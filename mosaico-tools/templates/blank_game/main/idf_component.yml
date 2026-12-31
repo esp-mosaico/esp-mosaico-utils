@@ -1,3 +1,7 @@
 dependencies:
   idf: ">=6.2"
   espressif2022/raylib-lite-engine: "==0.1.1"
+  esp-mosaico-bsp:
+    override_path: ../../../../../esp-mosaico-bsp/components/esp-mosaico-bsp
+  esp_mosaico_battery_guard:
+    path: ../../../components/esp_mosaico_battery_guard

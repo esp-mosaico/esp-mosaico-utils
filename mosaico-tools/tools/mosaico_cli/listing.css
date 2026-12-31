@@ -1,0 +1,57 @@
+*{box-sizing:border-box}
+body{margin:0;background:#f4f6f5;color:#183330;font:16px/1.75 system-ui,"Noto Sans CJK SC",sans-serif;overflow-wrap:anywhere}
+header{background:#102722;color:white}
+header div,main{max-width:1192px;margin:auto;padding:0 32px}
+header div,.identity,.device,header b{display:flex;align-items:center;gap:16px}
+header div{height:70px;justify-content:space-between}
+header b{font-size:22px;gap:7px;letter-spacing:-.6px}
+header i{height:22px;width:22px;background:conic-gradient(#ff8754 0 25%,transparent 0 28%,#ff8754 0 50%,transparent 0 53%,#ff8754 0 75%,transparent 0 78%,#ff8754 0);border-radius:7px;margin-right:4px}
+em{font-weight:400;color:#a8ccc0;font-style:normal}
+header span{color:#c2dfd3;font-size:13px}
+.identity{padding:36px 0;gap:22px}
+.identity img{width:84px;border-radius:22px;background:#14352e}
+h1,h2,h3,p{margin:0}
+h1{font-size:34px;line-height:1.35;letter-spacing:-.6px}
+.identity p,footer,dt,.device span{color:#566f69}
+.tags{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.tags span{background:#deece6;padding:2px 10px;border-radius:6px;font-size:12px}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 305px;gap:24px}
+.gallery{display:flex;overflow:auto;scroll-snap-type:x mandatory;border-radius:20px}
+.gallery img{width:100%;flex:none;scroll-snap-align:start;object-fit:contain}
+article,aside section{background:white;border:1px solid #dee6e2;border-radius:18px;padding:28px;min-width:0}
+article{margin-top:22px;padding:34px}
+article h1{font-size:25px}
+article h2{padding-top:24px;border-top:1px solid #e1e9e5;margin:30px 0 12px;font-size:21px}
+article p,aside p{margin-top:10px}
+article img{max-width:100%;height:auto;border-radius:12px;vertical-align:middle}
+article p:has(>img:only-child){display:inline-block;width:48%;margin-right:1%;vertical-align:top}
+h3{font-size:19px;margin:2px 0 14px}
+small{color:#227463;font-weight:700;font-size:11px;letter-spacing:1.4px}
+aside section{margin-bottom:16px;padding:22px;font-size:14px}
+aside h2,aside h1{font-size:16px}
+.device{gap:12px;margin-top:16px}
+.device img{width:50px;border-radius:12px}
+.device strong,.device span,code{display:block}
+.device span{font-size:13px;line-height:1.5}
+dl{display:grid;grid-template-columns:1fr 1fr;margin:0 0 19px;gap:10px;padding-bottom:20px;border-bottom:1px solid #e1e9e5}
+dd{margin:0;text-align:right;font-weight:600}
+.audit{background:#fff5e9;border-color:#f2dfc7}
+.audit small{color:#93512b}
+.audit p{margin:6px 0 15px}
+code{font-size:12px;white-space:pre-wrap}
+p code,li code,td code{display:inline}
+.scroll{overflow:auto}
+table{border-collapse:collapse;width:100%;font-size:14px;text-align:left}
+th,td{border:1px solid #dde6e1;padding:10px 12px;vertical-align:top}
+th{background:#edf4f0}td:first-child{width:25%;font-weight:600}
+a{color:#136b5d}ul{padding-left:20px}
+footer{text-align:center;font-size:13px;padding:26px 0}
+@media(max-width:850px){
+.layout{display:block}aside{margin-top:16px}
+header div,main{padding:0 16px}header div{height:58px}header b{font-size:17px}header span{font-size:11px}
+.identity{padding:22px 0;gap:13px;align-items:flex-start}.identity img{width:56px;border-radius:14px}
+h1{font-size:24px}.identity p{font-size:14px}
+article{padding:18px;margin-top:14px}article h2{font-size:19px}
+article p:has(>img:only-child){width:100%;margin-right:0}
+td,th{padding:8px;font-size:13px}td:first-child{width:28%}
+}

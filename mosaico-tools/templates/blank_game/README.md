@@ -5,6 +5,20 @@ gameplay, atlas, sounds, asset generation pipeline or game resource partition is
 included. The shared native launcher presents the RGB565 frame through the selected
 ESP-Mosaico Board and supplies touch, Iris and first-frame health handling.
 
+## Optional settings
+
+For new controls prefer Pause → Settings or Main menu → Settings, including
+app language. Preserve established navigation and restore progress on Back.
+
+Keep offline play available without configuration. For an online leaderboard,
+read Vibe Mode Wi-Fi through `mosaico_shared_get()` in a device adapter. Use
+`WIFI_STORAGE_RAM` and handle missing credentials without erasing NVS. Only
+ordinary agreed fields such as a city belong in custom shared information.
+Keep API keys, tokens and certificates out of shared information. The template
+does not provide a private setup service. Preserve USB ownership by ESP-Iris.
+
+## Run the game
+
 From the workspace root:
 
 ```sh
@@ -73,3 +87,46 @@ The CLI downloads the pinned Engine tools and Registry runtime on demand, and
 prepares missing Board Manager code before compiling; no manual `idf.py bmgr`
 step is needed. Existing product Board configurations are checked and preserved.
 Before using any other Raylib API, check the engine's supported public headers.
+
+## Application setup rules
+
+Define each field's purpose, owner, fallback and when changes take effect.
+For private credentials use an app-specific enrollment flow and storage with
+appropriate protection. A separate NVS namespace alone provides no encryption
+or access control. Do not expose secrets in source, chat, logs or host fixtures.
+
+Show only whether credentials are configured. Adding must not overwrite an
+existing value. Replace only an existing entry, preserve blank fields and
+confirm removal separately. Prefer hot reload, invalidate stale connections
+and explain any required restart. Check persistence separately from service
+access. After a failure keep the last working configuration and offer retry.
+
+For optional configuration, look for `esp_mosaico_settings` in the selected
+Tools components. Its portable callbacks can be tested without the Engine.
+Only opt into `esp_mosaico_settings_web` for a supported phone flow. Keep
+the radio and persistence in the device adapter, outside the game loop.
+
+### Device settings
+
+Offer a single Scan to configure action on the settings home screen when
+needed. The Wi-Fi page manages networks only. Follow system Wi-Fi, language,
+volume, brightness, timeout and haptics. For explicit device-wide edits use
+the typed API in `mosaico_system_settings.h` if supported, otherwise direct
+users to Vibe Mode. Never keep per-app copies. Keep personal keys and business
+preferences app-owned. See the selected Tools checkout's
+`components/esp_mosaico_app_recovery/SYSTEM_SETTINGS.md`.
+
+### Battery protection
+
+The device starts the Tools battery guard. It shows a low-charge notice
+and pauses interaction during the shutdown countdown. Follow system
+language for these messages. The default PC preview has no battery.
+See the selected Tools checkout's `components/esp_mosaico_battery_guard`
+for coordination with persistent writes. The notice font is a modified
+Droid Sans Fallback subset under Apache-2.0 (see NOTICE-Droid.txt).
+
+For a native Host check set `MOSAICO_BATTERY_PREVIEW=zh:cycle` before
+`python mosaico.py game sim` and repeat with `en:cycle`. Check that the
+warning permits play, the countdown freezes game ticks and touch, and
+simulated charging restores the prior pause state. Use `zh:critical` or
+`en:failed` to hold a screen. This setting has no effect in firmware.

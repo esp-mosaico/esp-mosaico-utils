@@ -1,0 +1,47 @@
+{
+  "preview": {
+    "en": {
+      "changes": "Changelog",
+      "no_category": "Category not selected",
+      "review": "Check content and permissions before upload",
+      "extras": "Attachments and links",
+      "local": "Local preview",
+      "offline": "Not uploaded",
+      "version": "Version information",
+      "app": "App version",
+      "minimum": "Minimum Recovery",
+      "unset": "Not set",
+      "size": "Firmware size",
+      "category": "Category ID",
+      "none": "Not selected",
+      "device": "Device details",
+      "audit": "For local review",
+      "footer": "Rendered offline from the ZIP · Excludes account, review status and separately uploaded video"
+    },
+    "zh-CN": {
+      "changes": "更新日志",
+      "no_category": "尚未选择发布分类",
+      "review": "结构检查通过，仍需核实内容与授权",
+      "extras": "附件与链接",
+      "local": "本地预览",
+      "offline": "未上传",
+      "version": "版本信息",
+      "app": "应用版本",
+      "minimum": "最低 Recovery",
+      "unset": "未设置",
+      "size": "固件大小",
+      "category": "分类 ID",
+      "none": "未选择",
+      "device": "设备展示",
+      "audit": "仅供本地核对",
+      "footer": "由最终 ZIP 离线渲染 · 不含线上账号、审核状态或网页单独上传的视频"
+    }
+  },
+  "zh_rules": {
+    "changelog": "{{本次更新}}\n",
+    "placeholder": "待填写",
+    "return_label": "返回",
+    "controls": "快速上手与操作",
+    "version": "应用版本"
+  }
+}

@@ -3,6 +3,7 @@
 
 #include <assert.h>
 #include <stddef.h>
+#include <stdint.h>
 #include "esp_gsp.h"
 
 typedef int esp_err_t;
@@ -18,6 +19,7 @@ esp_err_t nvs_flash_init(void);
 esp_err_t nvs_flash_init_partition(const char *partition);
 esp_err_t nvs_open_from_partition(const char *partition, const char *space,
                                   nvs_open_mode_t mode, nvs_handle_t *handle);
+esp_err_t nvs_get_u32(nvs_handle_t handle, const char *key, uint32_t *value);
 esp_err_t nvs_get_str(nvs_handle_t handle, const char *key, char *value, size_t *size);
 void nvs_close(nvs_handle_t handle);
 void mbedtls_platform_zeroize(void *buffer, size_t size);
@@ -39,3 +41,9 @@ void config_test_log(const char *tag, const char *format, ...);
 #define ESP_LOGI config_test_log
 #define ESP_LOGW config_test_log
 #define ESP_LOGE config_test_log
+
+#define ESP_ERR_INVALID_STATE 0x103
+esp_err_t nvs_set_str(nvs_handle_t h, const char *key, const char *value);
+esp_err_t nvs_set_u32(nvs_handle_t h, const char *key, uint32_t value);
+esp_err_t nvs_erase_key(nvs_handle_t h, const char *key);
+esp_err_t nvs_commit(nvs_handle_t h);

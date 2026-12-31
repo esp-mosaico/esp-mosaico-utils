@@ -1,5 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 #include "app_config.h"
+#include "mosaico_battery_guard.h"
+#ifdef ESP_PLATFORM
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
+#endif
 #include "app_display.h"
 #include "app_hello.h"
 #include "esp_iris.h"
@@ -43,12 +48,19 @@ void app_main(void)
 
     esp_gsp_config_t config;
     const esp_err_t err = ui_bundle_open(&config);
-    if (err != ESP_OK) {
-        ESP_LOGE(TAG, "GSP UI unavailable (0x%x); Recovery RPC remains active", err);
+    esp_gsp_esp_lcd_config_t display;
+    // Try touch/bus setup first when possible. Never return on a UI error
+    // before starting protection: Recovery can keep running without a display.
+    const esp_err_t display_err = err == ESP_OK ? app_display_init(&display) : err;
+    const esp_err_t power_err = mosaico_battery_start(NULL);
+    if (power_err != ESP_OK) {
+        ESP_LOGE(TAG, "Battery guard unavailable (%s). Recovery RPC remains active", esp_err_to_name(power_err));
         return;
     }
-    esp_gsp_esp_lcd_config_t display;
-    const esp_err_t display_err = app_display_init(&display);
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "GSP UI unavailable (%s); Recovery RPC remains active", esp_err_to_name(err));
+        return;
+    }
     if (display_err != ESP_OK) {
         ESP_LOGE(TAG, "Display unavailable (0x%x); Recovery RPC remains active", display_err);
         return;
@@ -59,5 +71,14 @@ void app_main(void)
     ESP_ERROR_CHECK(app_hello_create(application.ui, &application.controller));
     /* GSP retains the callback context. Device UI/controller live until reboot;
      * teardown requires quiescing GSP before app_hello_destroy(), then closing UI. */
+#ifdef ESP_PLATFORM
+    // No extra task allocation when the GSP timer table is full.
+    if (app_hello_poll_battery(application.controller)) {
+        ESP_LOGW(TAG, "Battery timer unavailable, polling on the startup task");
+        do {
+            vTaskDelay(pdMS_TO_TICKS(200));
+        } while (app_hello_poll_battery(application.controller));
+    }
+#endif
     ESP_LOGI(TAG, "GSP Hello World ready");
 }

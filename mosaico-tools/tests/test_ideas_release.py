@@ -439,10 +439,8 @@ def test_project_upload_does_not_require_account_lookup_or_cloud_app_id(server, 
     from types import SimpleNamespace
     from mosaico_cli.platform_upload import project_upload
     _, client, _ = server
-    manifest, files, _ = upload()
-    manifest["project"]["category_id"] = 123
-    files["manifest.json"] = encoded(manifest)
-    raw = archive(files)
+    from listing import valid_listing
+    raw = valid_listing()
     package = tmp_path / "release.zip"; package.write_bytes(raw)
     monkeypatch.setenv("MAKER_SPARK_TOKEN", "fixture-token")
     args = SimpleNamespace(create=True, update=None, yes=True, json=True,

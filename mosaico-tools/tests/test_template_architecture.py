@@ -73,7 +73,13 @@ def test_public_component_behavior(tmp_path, template, component, fixture, stub_
     command.extend([str(directory / (component + ".c")), str(FIXTURES / fixture), "-o", str(executable)])
     result = subprocess.run(command, capture_output=True, text=True, check=False)
     assert result.returncode == 0, result.stdout + result.stderr
-    subprocess.run([str(executable)], check=True, timeout=10)
+    env = os.environ.copy()
+    env.pop("MOSAICO_BATTERY_PREVIEW", None)
+    subprocess.run([str(executable)], check=True, timeout=10, env=env)
+    if stub_gsp:
+        for language in ("zh", "en"):
+            subprocess.run([str(executable)], check=True, timeout=10,
+                           env=dict(env, MOSAICO_BATTERY_PREVIEW=language + ":cycle"))
 
 
 @pytest.mark.parametrize("te_enabled", [0, 1])
@@ -111,25 +117,22 @@ def test_shared_configuration_and_device_startup(tmp_path):
         if os.environ.get("IRIS_REQUIRE_HOST_CC") == "1":
             pytest.fail("A native C compiler is required")
         pytest.skip("No native C compiler")
-    for name in ("esp_err.h", "nvs.h", "nvs_flash.h", "mbedtls/platform_util.h",
-                 "esp_gsp_esp_lcd.h", "esp_iris.h", "esp_log.h", "iris_ota_support.h",
-                 "iris_screen_mirror.h", "ui_bundle.h"):
-        header = tmp_path / name
-        header.parent.mkdir(parents=True, exist_ok=True)
-        header.write_text('#include "config_sdk.h"\n')
-    root = TEMPLATES / "hello_world"
-    recovery = TOOLS / "components/esp_mosaico_app_recovery"
-    executable = tmp_path / ("config.exe" if os.name == "nt" else "config")
-    command = [compiler, "-std=c11", "-Wall", "-Wextra", "-Werror"]
-    for include in (tmp_path, FIXTURES, recovery / "include",
-                    *(root / "components" / name / "include"
-                      for name in ("app_config", "app_display", "app_hello"))):
-        command.extend(["-I", str(include)])
-    command.extend([
-        str(root / "components/app_config/app_config.c"),
-        str(root / "main/main.c"), str(recovery / "mosaico_shared.c"),
-        str(FIXTURES / "config_contract.c"), "-o", str(executable),
-    ])
-    result = subprocess.run(command, capture_output=True, text=True, timeout=30, check=False)
-    assert result.returncode == 0, result.stdout + result.stderr
-    subprocess.run([str(executable)], check=True, timeout=10)
+    import runpy
+    runpy.run_path(str(TOOLS / "tools/check_app.py"))["startup"](compiler, TEMPLATES / "hello_world", tmp_path)
+
+
+def test_device_battery_notice_and_input_recovery(tmp_path):
+    """Run the device controller and real notice formatting against fake GSP."""
+    cc = shutil.which("cc") or shutil.which("gcc") or shutil.which("clang")
+    if not cc:
+        pytest.skip("C compiler required")
+    guard = TOOLS / "components/esp_mosaico_battery_guard"
+    hello = TEMPLATES / "hello_world/components/app_hello"
+    (tmp_path / "esp_err.h").write_text("#pragma once\ntypedef int esp_err_t;\n#define ESP_OK 0\n")
+    exe = tmp_path / "notice.exe"
+    subprocess.run([cc, "-std=c11", "-Wall", "-Wextra", "-Werror", "-DESP_PLATFORM",
+                    "-I", tmp_path, "-I", FIXTURES, "-I", hello / "include",
+                    "-I", guard / "include", "-I", TOOLS / "components/esp_mosaico_app_recovery/include",
+                    hello / "app_hello.c", guard / "policy.c", FIXTURES / "hello_contract.c",
+                    "-o", exe], check=True)
+    subprocess.run([exe], check=True, timeout=10)

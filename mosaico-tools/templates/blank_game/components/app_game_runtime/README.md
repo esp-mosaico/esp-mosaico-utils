@@ -3,7 +3,9 @@
 Composes `app_game` with the Engine's native/Host module ABI, input translation,
 rendering and diagnostic JSON. The same implementation runs on both platforms.
 It depends publicly on `examples_common` for the Engine ABI type, privately on
-`app_game` and Raylib Lite. The model never depends back on this adapter.
+`app_game` and Raylib Lite. On device it also holds the Board Manager I²C reference
+for the battery guard, reads the system language and draws notices above gameplay.
+The model never depends back on this adapter.
 
 ```c
 const raylib_lite_game_module_v1_t *module = app_game_runtime_module();

@@ -1,5 +1,5 @@
 idf_component_register(
-    SRCS "iris_ota_support.c" "mosaico_shared.c"
+    SRCS "iris_ota_support.c" "mosaico_shared.c" "mosaico_system_settings.c" "mosaico_system_write.c"
     INCLUDE_DIRS "include"
     PRIV_INCLUDE_DIRS "../../include"
     REQUIRES

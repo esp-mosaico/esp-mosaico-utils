@@ -20,9 +20,25 @@
     "iris_component": {
       "base": "esp_iris",
       "path": "components/esp_iris"
+    },
+    "guard_component": {
+      "base": "utils",
+      "path": "mosaico-tools/components/esp_mosaico_battery_guard"
     }
   },
   "files": [
+    {
+      "source": "AGENTS.md"
+    },
+    {
+      "source": "components/app_game_runtime/private/battery_font.h"
+    },
+    {
+      "source": "components/app_game_runtime/private/NOTICE-Droid.txt"
+    },
+    {
+      "source": "components/app_game_runtime/private/LICENSE-Droid.txt"
+    },
     {
       "source": "CMakeLists.txt",
       "replacements": [
@@ -74,7 +90,17 @@
       ]
     },
     {
-      "source": "main/idf_component.yml"
+      "source": "main/idf_component.yml",
+      "replacements": [
+        {
+          "pattern": "^    override_path: .*esp-mosaico-bsp/components/esp-mosaico-bsp$",
+          "replacement": "    override_path: {{bsp_component|json}}"
+        },
+        {
+          "pattern": "^    path: .*esp_mosaico_battery_guard$",
+          "replacement": "    path: {{guard_component|json}}"
+        }
+      ]
     },
     {
       "source": "partitions.csv"
@@ -116,7 +142,13 @@
       "source": "components/app_game_runtime/README.md"
     },
     {
-      "source": "components/app_game_runtime/app_game_runtime.c"
+      "source": "components/app_game_runtime/app_game_runtime.c",
+      "replacements": [
+        {
+          "pattern": "^#include \".*?/mosaico_battery_preview[.]h\"$",
+          "replacement": "#include \"{{guard_component}}/include/mosaico_battery_preview.h\""
+        }
+      ]
     },
     {
       "source": "components/app_game_runtime/include/app_game_runtime.h"

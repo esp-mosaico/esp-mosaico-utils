@@ -120,3 +120,120 @@ Streaming build commands write full stdout/stderr bytes to a unique
 `stdout-*.log` in the run directory (`raw.log` links to it and tracks progress)
 while returning bounded 64 KiB diagnostic excerpts; sensitive output is never
 spooled.
+
+## One-command release check in Vibe
+
+Use the Vibe launcher and a Python environment with requirements-ideas.txt:
+
+```sh
+python mosaico.py project release-check --project projects/my_app --output dist --json
+```
+
+The launcher supplies its trusted local audit tool. A standalone CLI without
+that adapter stops rather than skipping source checks. Use a built firmware
+and keep the expected SHA-256 with `--expect-sha256`. If the project lacks both
+author config and listing, the first run creates templates and stops. Use
+`--language en` to initialize in English. Fill them in, then rerun. A new
+subdirectory contains report.json and, when checks allow, release.zip and
+detail.html. Exit 2 means blocked, including missing category. Check the
+report for manual review even on exit 0. No build, account or transfer occurs.
+
+The top-level `checklist` separates unresolved questions (`ask`), recorded
+choices, action items and checks for this transfer. `reminders` collects
+unique stage reminders. Without `--json`, the CLI prints a readable summary.
+With `--decisions FILE`, provide only explicit owner choices from a trusted
+local JSON file outside the app. Required `project` is absolute or relative
+to that file. Optional `public_id` must match `--update`. All preferences are
+optional: `source` (public-repo, prepare-repo, source-archive, firmware-only),
+`video` (prepare, reuse, skip), `screenshots` (keep, add-device).
+Reuse the file across runs. It never changes ZIP contents, authorizes any
+operation or clears blockers. A new ZIP always needs review of the actual
+materials, privacy, account and destination.
+
+## Prepare a software listing offline
+
+From Vibe run `python mosaico.py project listing-init --project projects/my_app`
+to create an editable Chinese detail page, change notes and missing author
+configuration. Use `--language en` for English. New configurations use the
+selected language as their device default. Existing settings are preserved.
+Enter a numeric application version with or without one leading v. Keep the
+firmware manifest unchanged. Heading emphasis is allowed. Give a concrete
+return instruction alongside the Return to Vibe Mode label.
+Fill all sections and tables, supply fonts, icons, a 16:9 cover and two distinct
+480×480 app captures. Keep the declared paths aligned with the Markdown.
+
+Run `python mosaico.py project listing-preview dist/release.zip --output dist/detail.html`
+after packaging. The self-contained HTML uses only verified ZIP members.
+Existing output files are protected. Package and validate return a separate
+`listing.blockers` list. Software draft upload requires a complete listing
+and a valid category. The local format validator still accepts older packages.
+Check accuracy, licenses, screenshot provenance and video separately.
+
+## Check a generated GSP application
+
+From this directory run `python tools/check_app.py --project PATH` on a trusted
+Hello-derived application with its original component layout. It compiles and
+executes the project's C code with a host compiler and fake platform services.
+Keep the matching tests/fixtures/template_contracts directory available.
+Startup checks include display and bundle failure. Custom startup dependencies
+need equivalent fixtures. Never report compilation failure as a pass.
+
+Add `--scenario PATH/interaction.json` for real controller callbacks, simulated
+time and observed text/visibility setters. For the unchanged starter use
+`[{"expect":{"count":"00"}},{"tap":"say_hello","expect":{"count":"01"}}]`.
+Each step dispatches one optional tap (scene callback), advances optional
+integer milliseconds (`ms`), then checks `expect` by scene binding name. Require
+at least one transition. Add cases for the intended app, including negative
+and boundary states. The same run exercises the template battery bindings
+through warning, countdown and cancellation. This helper supports C controllers
+using the starter event, text and visibility APIs. It cannot establish pixel
+output, physical cutoff or on-device timing. Also run the native simulator.
+
+For a new Hello-based application with a private service key, use
+`python mosaico.py project init my_app --phone-setup` from Vibe. This option
+requires the bundled starter and disables remote screenshot capture to
+protect the QR. See the [trusted LAN example](examples/phone_setup/README.md).
+
+### Local UI language checks
+
+Keep the agreed design, app, default, fallback and listing locales in the
+application's `mosaico-locales.json`. For planned apps, record actual 480×480
+captures, UI font repertoires and verification in `locale-evidence.json`.
+Run `python mosaico.py project locale-check --project projects/my_app --json`
+before release-check. Only the workspace consumes these two files. Neither
+changes the release/1 schema. See Vibe `docs/localization.md` for both formats.
+Use `publication_locale` for all listing text and `media_locale` for assets.
+A third-language request defaults to a single English listing. Older plans
+without a media locale inherit the original requested tag for media.
+The CLI never adds a third launcher locale or a language field to the upload.
+
+For existing applications use `project locale-check --project PATH --scope port
+--original-locale es --plan-only --json` before editing. Repeat the original
+language option for every source and target language. The read-only target
+includes all original languages plus zh-CN and en for `port`, `rebuild`
+(full reimplementation) and `ui-redesign`. For `minor` and `release-only`
+preserve the original set. Repeat without `--plan-only` for acceptance.
+The task scope is independent of the publication version and is never persisted.
+
+### Settings entry planning
+
+`python mosaico.py project settings-plan --app-type utility --json` returns
+design advice without writing files. Pick utility, clock, fullscreen, game,
+camera or minimal. New text-bearing designs default to Chinese and English.
+Use `--project PATH` for the current locale plan or repeat `--locale` for the
+approved set. Inspect existing navigation and pass `--existing-entry` to keep
+it. Use `--text-free` for a UI without text, `--has-settings` for preferences
+beyond language, `--phone-setup` when enrollment is needed, and
+`--gesture-conflict` to avoid gesture shortcuts. This is a planning aid only.
+It does not modify a project, add a service or require a new release field.
+
+### Project README checks
+
+For a bilingual source handoff run
+`python mosaico.py project readme-check --project projects/my_app --json`.
+Cross-link README.md and README_CN.md, and embed local Markdown images using
+`preview/en/home.png` and `preview/zh-CN/home.png` plus the same action name
+in each locale. Use real 480×480 captures. If a UI locale is unavailable,
+record the actual app languages in the plan and identify the default UI in
+the caption. Check the displayed language manually. This command does not
+write files, change the website listing or alter the release ZIP.

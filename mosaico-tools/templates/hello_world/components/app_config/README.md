@@ -1,7 +1,7 @@
 # app_config
 
-Reads application configuration through the public `mosaico_shared_get()` API.
-Vibe Mode owns provisioning; applications consume saved values in the
+Reads application configuration through `mosaico_system_wifi_read()`, which uses the public `mosaico_shared_get()` API. Use `mosaico_system_language_read()` for the current device language.
+Vibe Mode and compatible Ideas share saved values in the
 `sysmeta` NVS partition, `shared` namespace. This component depends on the public
 Recovery adapter, ESP-IDF error types and Mbed TLS zeroization. It does not import
 private Vibe Mode code, initialize Wi-Fi, write NVS, cache or log values.
@@ -12,8 +12,8 @@ context with exclusive access to the output; concurrent calls with separate
 outputs share no component state. Reads are synchronous and use the NVS API's
 timing; there is no retry loop or application deadline. The pair uses two reads,
 so callers must serialize any application-side shared-configuration writer.
-Vibe Mode provisions the values while its firmware is running; the application
-reads them after switching firmware.
+Hello World only reads these settings. For user-initiated device-wide edits
+in a derived app, follow `SYSTEM_SETTINGS.md` in the Recovery component.
 
 On success, SSID is 1..32 bytes. Password is either an empty string for an open
 network, 8..63 printable ASCII bytes, or a 64-digit hexadecimal PSK. Buffers include
@@ -34,35 +34,34 @@ Full-length station arrays do not need a trailing NUL; do not truncate them.
 Use `WIFI_STORAGE_RAM` when applying shared credentials to avoid a second
 persistent credential store.
 
-For other shared strings, use the same public API directly in the consuming
-device component. For example, configure a custom `api_key` in
+For ordinary non-secret cross-app strings, use the same public API directly in
+the consuming device component. For example, configure a custom `city` in
 Vibe Mode > Settings > Shared information, then:
 
 ```c
-#include "mbedtls/platform_util.h"
 #include "mosaico_shared.h"
 
-static esp_err_t use_shared_api_key(void)
+static esp_err_t load_shared_city(char *out, size_t capacity)
 {
-    char api_key[257] = {0};
-    esp_err_t err = mosaico_shared_get("api_key", api_key, sizeof(api_key));
+    esp_err_t err = mosaico_shared_get("city", out, capacity);
     if (err == ESP_OK) {
-        /* Validate for your service, then consume the key here without logging it.
-         * Finish any asynchronous use or transfer ownership before clearing. */
+        /* Validate the value for your application before using it. */
     }
-    mbedtls_platform_zeroize(api_key, sizeof(api_key));
     return err; /* Caller handles missing/invalid configuration without erasing NVS. */
 }
 ```
 
-Declare `esp_mosaico_app_recovery` and `mbedtls` as private CMake dependencies for
-that example. Shared keys contain 1..15 lowercase ASCII letters, digits or
-underscores; general values contain up to 256 UTF-8 bytes plus NUL. Custom keys
-have application-defined meaning; validate their contents and coordinate names
+Declare `esp_mosaico_app_recovery` as a private CMake dependency for that
+example (and `mbedtls` when zeroizing temporary Wi-Fi or credential buffers).
+Shared keys contain 1..15 lowercase ASCII letters, digits or underscores;
+general values contain up to 256 UTF-8 bytes plus NUL. Custom keys have
+application-defined meaning; validate their contents and coordinate names
 because shared information is common to all Ideas. Factory reset clears it.
-Keep application-owned runtime state separate. Never hardcode real credentials,
-log their values, erase `sysmeta` on an initialization error, or silently fall
-back to a different credential store.
+Keep personal API keys, service tokens and certificates out of `shared`—use the
+application's own setup flow and private storage instead. Keep application-owned
+runtime state separate. Never hardcode real credentials, log their values, erase
+`sysmeta` on an initialization error, or silently fall back to a different
+credential store.
 
 The PC backend builds only the portable UI controller and its host adapter.
 It does not read device NVS. Future host integrations should inject explicit test

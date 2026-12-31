@@ -2,8 +2,45 @@
 #include <assert.h>
 #include <stddef.h>
 #include <string.h>
+#include <stdlib.h>
 #include "app_hello.h"
 #include "bundle_gsp.h"
+
+#ifdef ESP_PLATFORM
+#include "mosaico_battery_guard.h"
+#include "mosaico_system_settings.h"
+static mosaico_battery_snapshot_t power;
+mosaico_battery_snapshot_t mosaico_battery_snapshot(void) { return power; }
+esp_err_t mosaico_system_language_read(mosaico_language_t *out) { *out = MOSAICO_LANGUAGE_ZH; return ESP_OK; }
+#else
+#include "../../../components/esp_mosaico_battery_guard/include/mosaico_battery_view.h"
+#endif
+static esp_gsp_timer_cb_t sample;
+static void *owner;
+static char message[MOSAICO_BATTERY_TEXT_SIZE];
+static bool visible, modal;
+esp_gsp_err_t gsp_hello_battery_modal_set_visible(esp_gsp_handle_t ui, bool show)
+{
+    assert(ui);
+    modal = show;
+    return ESP_GSP_OK;
+}
+esp_gsp_err_t gsp_hello_battery_critical_text_set_text(esp_gsp_handle_t ui, const char *text)
+{
+    return gsp_hello_battery_text_set_text(ui, text);
+}
+esp_gsp_err_t gsp_hello_battery_notice_set_visible(esp_gsp_handle_t ui, bool show)
+{
+    assert(ui);
+    visible = show;
+    return ESP_GSP_OK;
+}
+esp_gsp_err_t gsp_hello_battery_text_set_text(esp_gsp_handle_t ui, const char *text)
+{
+    assert(ui);
+    strcpy(message, text);
+    return ESP_GSP_OK;
+}
 
 struct fake_ui {
     esp_gsp_event_cb_t event;
@@ -40,6 +77,12 @@ esp_gsp_err_t esp_gsp_on_event(esp_gsp_handle_t ui, esp_gsp_event_cb_t callback,
 }
 void *esp_gsp_timer_create(esp_gsp_handle_t ui, uint32_t ms, esp_gsp_timer_cb_t callback, void *ctx)
 {
+    if (ms == 200) {
+        if (ui->fail_allocate_timer) return NULL;
+        sample = callback;
+        owner = ctx;
+        return &sample;
+    }
     assert(ms == 100);
     if (ui->fail_allocate_timer) return NULL;
     ui->timer = callback;
@@ -48,6 +91,10 @@ void *esp_gsp_timer_create(esp_gsp_handle_t ui, uint32_t ms, esp_gsp_timer_cb_t 
 }
 esp_gsp_err_t esp_gsp_timer_delete(esp_gsp_handle_t ui, void *timer)
 {
+    if (timer == &sample) {
+        sample = NULL;
+        return ESP_GSP_OK;
+    }
     assert(timer == ui);
     if (ui->fail_delete) return ESP_GSP_ERR_INVALID_STATE;
     ui->timer = NULL;
@@ -73,7 +120,44 @@ int main(void)
     ui.fail_register = true;
     assert(app_hello_create(&ui, &controller) == ESP_GSP_ERR_INVALID_STATE && !controller && !ui.event);
     ui.fail_register = false;
+#ifdef ESP_PLATFORM
+    ui.fail_allocate_timer = true;
     assert(app_hello_create(&ui, &controller) == ESP_GSP_OK);
+    power = (mosaico_battery_snapshot_t){ .phase = MOSAICO_BATTERY_COUNTDOWN, .percent = 5, .seconds = 2 };
+    assert(!sample && app_hello_poll_battery(controller));
+    assert(modal && strstr(message, "2 秒后关机"));
+    power = (mosaico_battery_snapshot_t){.powered = true};
+    assert(app_hello_poll_battery(controller) && !modal);
+    assert(app_hello_destroy(&controller) == ESP_GSP_OK);
+    ui.fail_allocate_timer = false;
+#endif
+    assert(app_hello_create(&ui, &controller) == ESP_GSP_OK);
+#ifdef ESP_PLATFORM
+    assert(sample && owner == controller);
+    power = (mosaico_battery_snapshot_t){ .phase = MOSAICO_BATTERY_WARNING, .percent = 20 };
+    sample(&ui, owner);
+    assert(visible && strstr(message, "20%") && strstr(message, "请充电"));
+    power = (mosaico_battery_snapshot_t){ .phase = MOSAICO_BATTERY_COUNTDOWN, .percent = 5, .seconds = 3 };
+    sample(&ui, owner);
+    click(&ui);
+    assert(!visible && modal && strstr(message, "3 秒后关机") && !strcmp(ui.text, "00"));
+    power = (mosaico_battery_snapshot_t){ .powered = true, .percent = 5 };
+    sample(&ui, owner);
+    assert(!visible && !modal);
+#else
+    if (getenv("MOSAICO_BATTERY_PREVIEW")) {
+        assert(sample && owner == controller);
+        sample(&ui, owner);
+        assert(visible && strstr(message, "20%"));
+        const bool zh = !strncmp(getenv("MOSAICO_BATTERY_PREVIEW"), "zh:", 3);
+        for (int tick = 1; tick < 25; ++tick) sample(&ui, owner);
+        click(&ui);
+        assert(!visible && modal && !strcmp(ui.text, "00"));
+        assert(strstr(message, zh ? "3 秒后关机" : "Off in 3 s"));
+        for (int tick = 25; tick < 38; ++tick) sample(&ui, owner);
+        assert(!visible && !modal);
+    }
+#endif
     assert(app_hello_read(controller, NULL) == ESP_GSP_ERR_INVALID_ARG);
     assert(app_hello_read(NULL, &snapshot) == ESP_GSP_ERR_INVALID_ARG);
     click(&ui);
@@ -108,6 +192,9 @@ int main(void)
     ui.fail_delete = false;
     assert(app_hello_destroy(&controller) == ESP_GSP_OK && !controller && !ui.timer && !ui.event);
     assert(app_hello_destroy(&controller) == ESP_GSP_OK);
+#ifdef ESP_PLATFORM
+    assert(!sample);
+#endif
     assert(app_hello_destroy(NULL) == ESP_GSP_ERR_INVALID_ARG);
     return 0;
 }

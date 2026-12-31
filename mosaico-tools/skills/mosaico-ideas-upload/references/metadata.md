@@ -12,9 +12,9 @@ uses `esp-iris-system-update/0.2`. These manifests serve different purposes.
 | `project.category_id` | Required for upload: positive integer category ID from the target site; category must exist, be enabled and match content_type |
 | `project.boards` | Optional camera, ethernet, battery; at most two entries |
 | `project.tags` | At most 20 unique tags, 1–50 characters each |
-| `project.external_links` | At most 10 entries with label, HTTP(S) url and platform; platform is github, oshwhub, makerworld or other |
+| `project.external_links` | At most 10 entries with label, HTTP(S) url and platform; platform is github, oshwhub, makerworld or other (non-GitHub hosts such as Gitee/GitLab use `other`) |
 | `firmware` | Application-relative path to a built `.irisfw`; may also be supplied with `project package --bundle` |
-| `website.readme` | Required relative path to a nonempty UTF-8 Markdown file |
+| `website.readme` | Required relative path to a nonempty UTF-8 Markdown file (prefer `website/README.md` when separating listing copy from repo README) |
 | `website.changelog` | Optional Markdown file path, not inline text |
 | `website.covers/resources/attachments` | Arrays of relative paths to website materials, not firmware resource-partition images |
 | `device.default_locale` | zh-CN or en |
@@ -33,9 +33,8 @@ curl --fail --silent --show-error "$IDEAS_SERVER/api/v1/categories?group=softwar
 ```
 
 `IDEAS_SERVER` must use the same Origin as upload `--server`; the default is `https://mosaico.ai`.
-Select an item by actual functionality from returned `{id, name, name_en}` entries. Write its integer `id` to
-`project.category_id` in `mosaico-ideas.json`, then run `project package`.
-Replace template `category_id: null` with a real ID. Do not guess IDs or substitute category names or legacy `categories` arrays.
+Select an item by actual functionality from returned `{id, name, name_en}` entries. Write its integer `id` to `project.category_id` in `mosaico-ideas.json`, then run `project package`.
+The template omits `category_id` so it remains schema-valid offline; add a real positive integer ID before upload packaging. Do not guess IDs or substitute category names or legacy `categories` arrays.
 Category IDs belong to the target site; recheck them when changing server or content_type.
 
 The API and local schema permit omitted categories for offline packaging/validation, but the current CLI upload flow requires one.

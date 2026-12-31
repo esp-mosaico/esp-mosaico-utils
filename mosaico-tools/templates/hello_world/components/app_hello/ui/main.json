@@ -1705,6 +1705,68 @@
       "fg_color": "#101010",
       "text_align": "center",
       "font": "fonts/DejaVuSans-Bold.ttf"
+    },
+    {
+      "type": "container",
+      "parent": -1,
+      "x": 22,
+      "y": 26,
+      "w": 436,
+      "h": 62,
+      "bg_color": "#28180F",
+      "radius": 20,
+      "name": "battery_notice",
+      "hidden": true,
+      "bind": "battery_notice",
+      "bind_target": "visible"
+    },
+    {
+      "type": "label",
+      "parent": 165,
+      "x": 6,
+      "y": 14,
+      "w": 424,
+      "h": 36,
+      "text": " ",
+      "font_size": 25,
+      "fg_color": "#FFCC98",
+      "font": "fonts/Battery.ttf",
+      "font_charset": " 0123456789%-ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz不低保充关后在失存机正电秒请败足量",
+      "text_align": "center",
+      "name": "battery_text",
+      "bind": "battery_text",
+      "bind_target": "text"
+    },
+    {
+      "type": "container",
+      "parent": -1,
+      "x": 0,
+      "y": 0,
+      "w": 480,
+      "h": 480,
+      "bg_color": "#28180F",
+      "radius": 0,
+      "name": "battery_modal",
+      "hidden": true,
+      "bind": "battery_modal",
+      "bind_target": "visible"
+    },
+    {
+      "type": "label",
+      "parent": 167,
+      "x": 28,
+      "y": 222,
+      "w": 424,
+      "h": 36,
+      "text": " ",
+      "font_size": 25,
+      "fg_color": "#FFCC98",
+      "font": "fonts/Battery.ttf",
+      "font_charset": " 0123456789%-ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz不低保充关后在失存机正电秒请败足量",
+      "text_align": "center",
+      "name": "battery_critical_text",
+      "bind": "battery_critical_text",
+      "bind_target": "text"
     }
   ]
 }
