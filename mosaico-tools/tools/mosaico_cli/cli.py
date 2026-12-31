@@ -189,6 +189,10 @@ def build_parser() -> argparse.ArgumentParser:
 
     add_settings_plan(project_commands)
 
+    readmes = project_commands.add_parser("readme-check", help="Check localized screenshots in project READMEs")
+    readmes.set_defaults(command="project-readme-check")
+    readmes.add_argument("--project", required=True)
+
     locales = project_commands.add_parser("locale-check", help="Verify local language evidence before release")
     locales.set_defaults(command="project-locale-check")
     locales.add_argument("--project", required=True)
@@ -856,7 +860,8 @@ def _main(
 
     if arguments.command in {"project-upload", "project-package", "project-validate",
                              "project-listing-init", "project-listing-preview", "project-locale-check",
-                             "project-settings-plan"}:
+                             "project-settings-plan", "project-readme-check"}:
+        from .readme_check import project_readme_check
         from .settings_plan import settings_plan
         from .locale_plan import project_locale_check
         from .ideas_listing import project_listing_init
@@ -864,7 +869,8 @@ def _main(
         from .ideas_archive import project_package, project_validate
         from .platform_upload import project_upload
         try:
-            handler = {"project-settings-plan": settings_plan, "project-locale-check": project_locale_check,
+            handler = {"project-readme-check": project_readme_check,
+                       "project-settings-plan": settings_plan, "project-locale-check": project_locale_check,
                        "project-upload": project_upload, "project-package": project_package,
                        "project-validate": project_validate, "project-listing-init": project_listing_init,
                        "project-listing-preview": project_listing_preview}[arguments.command]

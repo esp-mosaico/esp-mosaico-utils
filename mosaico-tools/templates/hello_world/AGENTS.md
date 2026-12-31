@@ -97,3 +97,12 @@ write through the guard until commit or rollback completes. Follow the
 selected Tools component's `esp_mosaico_battery_guard/README.md` for async
 saves and cable cancellation. Exercise battery states on Host and record
 physical power checks separately.
+
+## Project presentation
+
+When preparing project documentation, cross-link the English README.md and
+Chinese README_CN.md. Embed native home and action screenshots in the matching
+preview/en/ and preview/zh-CN/ directories. Match scene names across guides.
+Caption the actual fallback UI if a language is unavailable. Verify with
+`python mosaico.py project readme-check --project projects/<name> --json`.
+Keep the website listing separate.

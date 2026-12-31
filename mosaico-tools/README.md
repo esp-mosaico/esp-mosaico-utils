@@ -214,3 +214,14 @@ it. Use `--text-free` for a UI without text, `--has-settings` for preferences
 beyond language, `--phone-setup` when enrollment is needed, and
 `--gesture-conflict` to avoid gesture shortcuts. This is a planning aid only.
 It does not modify a project, add a service or require a new release field.
+
+### Project README checks
+
+For a bilingual source handoff run
+`python mosaico.py project readme-check --project projects/my_app --json`.
+Cross-link README.md and README_CN.md, and embed local Markdown images using
+`preview/en/home.png` and `preview/zh-CN/home.png` plus the same action name
+in each locale. Use real 480×480 captures. If a UI locale is unavailable,
+record the actual app languages in the plan and identify the default UI in
+the caption. Check the displayed language manually. This command does not
+write files, change the website listing or alter the release ZIP.
