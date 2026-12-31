@@ -163,9 +163,13 @@ static void say_hello(esp_gsp_handle_t ui, const esp_gsp_event_t *event,
 #ifdef HAS_PHONE_SETUP
 #ifdef ESP_PLATFORM
     // Without a UI timer the setup screen cannot safely poll on the render thread.
-    if (!state->battery_timer && gsp_hello_event_is_setup_open(event)) return;
+    if (!state->battery_timer && gsp_hello_event_is_setup_open(event)) {
+        return;
+    }
 #endif
-    if (phone_event(ui, event, &state->phone, state->chinese)) return;
+    if (phone_event(ui, event, &state->phone, state->chinese)) {
+        return;
+    }
 #endif
     if (!gsp_hello_event_is_say_hello(event) || state->timer) {
         return;
