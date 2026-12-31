@@ -15,6 +15,8 @@ from mosaico_cli.errors import SelectionError
 
 @pytest.fixture
 def local(tmp_path, monkeypatch):
+    # Bind lazy command imports before substituting this test's project resolver.
+    parser = build_parser()
     project = tmp_path / "sample"
     project.mkdir()
     monkeypatch.setattr(rc, "resolve_project", lambda *a: project)
@@ -22,8 +24,8 @@ def local(tmp_path, monkeypatch):
     tool = tmp_path / "root/a/b/c/d/tool.py"
     tool.parent.mkdir(parents=True)
     tool.touch()
-    args = build_parser().parse_args(["project", "release-check", "--project", str(project),
-                                      "--output", str(tmp_path / "dist")])
+    args = parser.parse_args(["project", "release-check", "--project", str(project),
+                              "--output", str(tmp_path / "dist")])
     return project, tool, args
 
 
@@ -119,3 +121,69 @@ def test_all_audit_findings(local, monkeypatch):
     result = rc.release_check(args, None, tool)
     assert [b["message"] for b in result["blockers"]] == ["screenshots", "links", "language"]
     assert not result["artifacts"]
+
+
+def test_starter_and_partial_update_choices(local, tmp_path, monkeypatch):
+    project, tool, args = local
+    first = rc.release_check(args, None, tool)
+    assert first["checklist"]["ask"] == ["source", "video", "screenshots"]
+    assert first["checklist"]["items"]["preview"]["status"] == "waiting"
+    args.decisions = tmp_path / "owner.json"
+    args.decisions.write_text(json.dumps(dict(project="sample", source="firmware-only", video="skip")))
+    args.update = "draftA"
+    # A failed technical check must preserve the unanswered question without
+    # inferring consent from the previous run or the release kind.
+    monkeypatch.setattr(rc, "_invoke", lambda *a: {"ok": False, "errors": ["incomplete listing"]})
+    result = rc.release_check(args, None, tool)
+    assert result["checklist"]["ask"] == ["screenshots"]
+    assert result["checklist"]["items"]["source"]["status"] == "reuse"
+    assert result["checklist"]["items"]["target"]["status"] == "waiting"
+    assert not result["uploaded"] and not result["checklist"]["upload_authorized"]
+
+
+@pytest.mark.parametrize("fields", [
+    {"project": "other"}, {"public_id": "draftB"}, {"video": "maybe"},
+    {"upload": True}, {"rights": True}, {"preview_id": "skip"}, {"screenshots": 1},
+])
+def test_invalid_decisions_never_scaffold_or_approve(local, tmp_path, fields):
+    project, tool, args = local
+    args.decisions = tmp_path / "preferences.json"
+    args.update = "draftA"
+    args.decisions.write_text(json.dumps({"project": "sample", **fields}))
+    report = rc.release_check(args, None, tool)
+    assert report["status"] == "blocked" and report["blockers"][0]["stage"] == "decisions"
+    assert not report["checklist"]["upload_authorized"] and not report["uploaded"]
+    assert not list(project.iterdir())
+
+
+def test_ignore_untrusted_checkout_decisions(local):
+    project, tool, args = local
+    pref = project / "release-decisions.json"
+    pref.write_text('{"project": ".", "source": "public-repo"}')
+    assert "source" in rc.release_check(args, None, tool)["checklist"]["ask"]
+    args.decisions = pref
+    assert rc.release_check(args, None, tool)["blockers"][0]["stage"] == "decisions"
+
+
+def test_reuse_is_not_completion_and_preview_is_current(capsys):
+    from mosaico_cli.release_checklist import checklist, print_checklist
+    report = dict(project="sample", status="review_required", report="report.json", blockers=[],
+                  review=["Inspect font rights"], reminders=["Check privacy"], sha256="a" * 64,
+                  artifacts={"html": "detail.html"}, stages={
+                      "localization": {"media_locale": "es", "sources": {"es": "simulator"}},
+                      "upload-preview": {"preview_id": "id", "media_summary": {"unique_native_480x480_count": 2}},
+                  })
+    prefs = dict(source="source-archive", video="reuse", screenshots="add-device")
+    result = checklist(report, "major", "existing", prefs)
+    assert not result["ask"] and len(result["actions"]) == 4
+    assert result["items"]["screenshots"]["reported_source"] == "simulator"
+    report["checklist"] = result
+    print_checklist(report)
+    text = capsys.readouterr().out
+    assert "Inspect font rights" in text and "detail.html" in text and "[ask]" not in text
+    report["sha256"] = "b" * 64
+    report["stages"]["upload-preview"]["source_archives"] = [{"ok": True}]
+    changed = checklist(report, "patch", "existing", {"source": "firmware-only"})
+    assert any("conflict" in note for note in changed["actions"])
+    assert changed["items"]["preview"]["sha256"] == report["sha256"]
+    assert changed["items"]["preview"]["status"] == "review"

@@ -138,6 +138,18 @@ subdirectory contains report.json and, when checks allow, release.zip and
 detail.html. Exit 2 means blocked, including missing category. Check the
 report for manual review even on exit 0. No build, account or transfer occurs.
 
+The top-level `checklist` separates unresolved questions (`ask`), recorded
+choices, action items and checks for this transfer. `reminders` collects
+unique stage reminders. Without `--json`, the CLI prints a readable summary.
+With `--decisions FILE`, provide only explicit owner choices from a trusted
+local JSON file outside the app. Required `project` is absolute or relative
+to that file. Optional `public_id` must match `--update`. All preferences are
+optional: `source` (public-repo, prepare-repo, source-archive, firmware-only),
+`video` (prepare, reuse, skip), `screenshots` (keep, add-device).
+Reuse the file across runs. It never changes ZIP contents, authorizes any
+operation or clears blockers. A new ZIP always needs review of the actual
+materials, privacy, account and destination.
+
 ## Prepare a software listing offline
 
 From Vibe run `python mosaico.py project listing-init --project projects/my_app`

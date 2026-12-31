@@ -18,11 +18,18 @@ or provenance. Never invent any of them. Return the new report and preview.
 Only use the individual operations below for narrower requests, existing
 immutable ZIPs or a separately authorized upload.
 
+Read the top-level `checklist` and `reminders` even on exit 0. On first
+release ask the outstanding source, video and device screenshot questions
+together. Pass trusted explicit preferences via `--decisions FILE` on reruns
+and updates. Do not repeat settled questions or infer consent from a template.
+Complete listed actions and review rights, privacy, preview, account and exact
+draft destination before any transfer. The checklist never grants consent.
+
 ## Scope and entry points
 
 - This skill owns the **minimal CLI/protocol packaging and draft-upload flow** only. Consuming workspaces (such as `esp-mosaico-vibe`) may layer additional listing standards, repository audits, demo-video guidance, and pre-upload previews on top of it.
 - Use the consuming workspace's `mosaico.py` and pinned utils/ESP-Iris versions. This tools repository is not the application to upload.
-- If the user requests only metadata or packaging, finish locally. If upload is authorized, proceed directly; clarify only missing targets or required inputs.
+- If the user requests only metadata or packaging, finish locally. For an authorized upload, resolve outstanding checklist items before transfer and reuse valid prior answers.
 - Create with `--create`; replace using the cloud project's `public_id`. Never infer the target from a title, directory name or six-digit APP code.
 - This flow excludes device writes, review submission and publication. Do not call `iris system-update` for packaging.
 

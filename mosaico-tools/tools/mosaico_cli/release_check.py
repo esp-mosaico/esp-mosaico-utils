@@ -17,6 +17,7 @@ from .ideas_listing import project_listing_init, sections, template
 from .locale_plan import acceptance, check_media, publication, template_locale
 from .ideas_listing_preview import project_listing_preview
 from .project import resolve_project
+from .release_checklist import checklist, load_decisions
 from .platform_upload import public_id
 
 
@@ -64,7 +65,7 @@ def release_check(args, workspace, tool):
     except OSError as exc:
         raise SelectionError(f"Cannot create release output: {exc}") from exc
     report = dict(command="project release-check", project=str(project), report=str(run / "report.json"),
-                  uploaded=False, stages={}, blockers=[], review=[], warnings=[], artifacts={})
+                  uploaded=False, checklist={}, reminders=[], stages={}, blockers=[], review=[], warnings=[], artifacts={})
     context = SimpleNamespace(workspace=workspace)
     kind = args.release_kind or ("patch" if args.update else "new")
     archive = run / "release.zip"
@@ -74,7 +75,7 @@ def release_check(args, workspace, tool):
 
     def record(name, result):
         stages[name] = result
-        for key in ("review", "warnings"):
+        for key in ("review", "warnings", "reminders"):
             for message in result.get(key, []):
                 if message not in report[key]:
                     report[key].append(message)
@@ -180,7 +181,11 @@ def release_check(args, workspace, tool):
             for message in preflight["blockers"]:
                 if message not in listing:
                     block(stage, message, "supply_input")
+    choices = {}
     try:
+        stage = "decisions"
+        choices = load_decisions(getattr(args, "decisions", None), project, args.update)
+        stage = "materials"
         pipeline()
     except (KeyError, TypeError) as exc:
         block(stage, f"Invalid input or incompatible release adapter: {exc}", "verify_input")
@@ -193,9 +198,10 @@ def release_check(args, workspace, tool):
         "supply_input": "Obtain the indicated input from the owner or target service. Never invent a category.",
         "verify_input": "Confirm the original firmware and its provenance. Do not change the expected digest to pass.",
     }
+    report["checklist"] = checklist(report, kind, args.update, choices)
     report["ok"] = not report["blockers"]
-    report["status"] = ("blocked" if not report["ok"] else
-                        "review_required" if report["review"] else "checked")
+    # An offline run cannot confirm rights, the final preview or the active account.
+    report["status"] = "review_required" if report["ok"] else "blocked"
     try:
         Path(report["report"]).write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     except OSError as exc:

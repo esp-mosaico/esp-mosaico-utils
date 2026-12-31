@@ -213,6 +213,8 @@ def build_parser() -> argparse.ArgumentParser:
                        help="Listing language. Other languages use the English template. Respect the project plan.")
     check.add_argument("--update", metavar="PUBLIC_ID", help="Preview replacement of an existing draft only")
     check.add_argument("--release-kind", choices=("new", "major", "patch"))
+    check.add_argument("--decisions", metavar="FILE",
+                       help="Explicit project-scoped author preferences, never an upload authorization")
 
     listing = project_commands.add_parser("listing-init", help="Create editable Ideas listing files without overwriting")
     listing.set_defaults(command="project-listing-init")
@@ -855,7 +857,11 @@ def _main(
         except MosaicoError as error:
             _emit_error(error, arguments.json, arguments.verbose)
             return error.exit_code
-        print(json.dumps(result, ensure_ascii=False, indent=None if arguments.json else 2))
+        if arguments.json:
+            print(json.dumps(result, ensure_ascii=False))
+        else:
+            from .release_checklist import print_checklist
+            print_checklist(result)
         return 0 if result["ok"] else 2
 
     if arguments.command in {"project-upload", "project-package", "project-validate",
